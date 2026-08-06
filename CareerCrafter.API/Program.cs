@@ -1,3 +1,4 @@
+using CareerCrafter.AI.Infrastructure;
 using CareerCrafter.API.Middlewares;
 using CareerCrafter.Data;
 using CareerCrafter.Repositories.Implementations;
@@ -69,6 +70,12 @@ namespace CareerCrafter.API
 
                 builder.Services.AddScoped<IAdminRepository, AdminRepository>();
                 builder.Services.AddScoped<IAdminService, AdminService>();
+
+                // Phase 3 — AI Infrastructure: Groq chat completion client (Polly retry +
+                // circuit breaker), provider-agnostic embeddings client (HuggingFace today, via
+                // EmbeddingProviderFactory), prompt template registry, response cache. No
+                // feature yet calls these (Phase 4+ does) — this just wires the plumbing in.
+                builder.Services.AddAIInfrastructure(builder.Configuration);
 
                 // File storage: "Local" (default, wwwroot/resumes, current behavior unchanged) or
                 // "AzureBlob" (set FileStorage:Provider + FileStorage:AzureBlob:ConnectionString once

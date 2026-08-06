@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CareerCrafter.AI.Infrastructure\CareerCrafter.AI.Infrastructure.csproj" />
     <ProjectReference Include="..\CareerCrafter.Core\CareerCrafter.Core.csproj" />
     <ProjectReference Include="..\CareerCrafter.Services\CareerCrafter.Services.csproj" />
   </ItemGroup>

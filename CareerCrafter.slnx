@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="CareerCrafter.AI.Infrastructure/CareerCrafter.AI.Infrastructure.csproj" />
   <Project Path="CareerCrafter.API/CareerCrafter.API.csproj" />
   <Project Path="CareerCrafter.Core/CareerCrafter.Core.csproj" />
   <Project Path="CareerCrafter.Data/CareerCrafter.Data.csproj" />

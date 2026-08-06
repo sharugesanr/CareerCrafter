@@ -42,6 +42,11 @@ namespace CareerCrafter.API.Middlewares
                 _logger.LogWarning("Duplicate error: {Message}", ex.Message);
                 await WriteResponse(context, HttpStatusCode.Conflict, ex.Message);
             }
+            catch (AIServiceException ex)
+            {
+                _logger.LogError(ex, "AI service error: {Message}", ex.Message);
+                await WriteResponse(context, HttpStatusCode.BadGateway, ex.Message);
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Unhandled exception at {Path}", context.Request.Path);
