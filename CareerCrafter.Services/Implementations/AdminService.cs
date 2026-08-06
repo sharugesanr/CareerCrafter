@@ -1,8 +1,7 @@
-﻿using CareerCrafter.Core.DTOs;
+using CareerCrafter.Core.DTOs;
 using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Interfaces;
-using Microsoft.AspNetCore.Hosting;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,12 +13,12 @@ namespace CareerCrafter.Services.Implementations
     public class AdminService : IAdminService
     {
         private readonly IAdminRepository _adminRepository;
-        private readonly IWebHostEnvironment _environment;
+        private readonly IFileStorageService _fileStorage;
 
-        public AdminService(IAdminRepository adminRepository, IWebHostEnvironment environment)
+        public AdminService(IAdminRepository adminRepository, IFileStorageService fileStorage)
         {
             _adminRepository = adminRepository;
-            _environment = environment;
+            _fileStorage = fileStorage;
         }
 
         public async Task<AdminPurgeResultDto> PurgeDeletedResumesAsync()
@@ -47,10 +46,10 @@ namespace CareerCrafter.Services.Implementations
                     continue;
                 }
 
-                var fullPath = Path.Combine(_environment.WebRootPath, resume.FilePath);
-
-                if (File.Exists(fullPath))
-                    File.Delete(fullPath);
+                // Goes through the same IFileStorageService the upload/download paths use, so
+                // purge deletes the actual blob once Azure Blob Storage is the active provider
+                // instead of silently no-op'ing against a local path that no longer holds the file.
+                await _fileStorage.DeleteAsync(resume.FilePath);
 
                 removableResumes.Add(resume);
             }

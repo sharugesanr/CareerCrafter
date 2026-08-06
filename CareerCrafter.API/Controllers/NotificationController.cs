@@ -1,8 +1,9 @@
-﻿using Asp.Versioning;
+using Asp.Versioning;
 using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using System.Security.Claims;
 
 namespace CareerCrafter.API.Controllers
@@ -14,11 +15,12 @@ namespace CareerCrafter.API.Controllers
     public class NotificationController : ControllerBase
     {
         private readonly INotificationService _service;
-        private static readonly log4net.ILog _logger = log4net.LogManager.GetLogger(typeof(NotificationController));
+        private readonly ILogger<NotificationController> _logger;
 
-        public NotificationController(INotificationService service)
+        public NotificationController(INotificationService service, ILogger<NotificationController> logger)
         {
             _service = service;
+            _logger = logger;
         }
 
         private int GetUserId() =>
@@ -27,31 +29,15 @@ namespace CareerCrafter.API.Controllers
         [HttpGet]
         public async Task<IActionResult> GetMyNotifications()
         {
-            try
-            {
-                var result = await _service.GetMyNotificationsAsync(GetUserId());
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"GetMyNotifications failed for user {GetUserId()} - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _service.GetMyNotificationsAsync(GetUserId());
+            return Ok(result);
         }
 
         [HttpPatch("{id}/mark-read")]
         public async Task<IActionResult> MarkAsRead(int id)
         {
-            try
-            {
-                await _service.MarkAsReadAsync(GetUserId(), id);
-                return Ok(new { message = "Notification marked as read." });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"MarkAsRead failed for user {GetUserId()} on notification {id} - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            await _service.MarkAsReadAsync(GetUserId(), id);
+            return Ok(new { message = "Notification marked as read." });
         }
     }
 }

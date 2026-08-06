@@ -364,3 +364,9 @@ FodyWeavers.xsd
 
 #Resumes ignore
 CareerCrafter.API/wwwroot/resumes/
+
+# Local-only secrets — real values belong in `dotnet user-secrets` (local) or Azure App
+# Service Configuration / Key Vault (deployed), never in a committed appsettings file.
+# See SECURITY-CONFIGURATION.md.
+appsettings.*.local.json
+**/secrets.json

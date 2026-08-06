@@ -4,13 +4,11 @@ using CareerCrafter.Repositories.Implementations;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Implementations;
 using CareerCrafter.Services.Interfaces;
-using log4net;
-using log4net.Config;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using System.Reflection;
+using Serilog;
 using System.Text;
 
 namespace CareerCrafter.API
@@ -19,144 +17,199 @@ namespace CareerCrafter.API
     {
         public static void Main(string[] args)
         {
+            // Bootstrap logger: active before configuration/DI exist, so startup failures
+            // (bad connection string, missing secrets) are still logged. Replaces log4net.
+            Log.Logger = new LoggerConfiguration()
+                .MinimumLevel.Information()
+                .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+                .Enrich.FromLogContext()
+                .WriteTo.Console()
+                .WriteTo.File(
+                    path: "Logs/careercrafter-log-.txt",
+                    rollingInterval: RollingInterval.Day,
+                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} - {Message:lj}{NewLine}{Exception}")
+                .CreateLogger();
 
-            var builder = WebApplication.CreateBuilder(args);
-
-            var logRepository = LogManager.GetRepository(Assembly.GetEntryAssembly());
-            XmlConfigurator.Configure(logRepository, new FileInfo("log4net.config"));
-
-
-            builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-
-            builder.Services.AddScoped<IAuthRepository, AuthRepository>();
-            builder.Services.AddScoped<IAuthService, AuthService>();
-
-            builder.Services.AddScoped<IJobSeekerRepository, JobSeekerRepository>();
-            builder.Services.AddScoped<IJobSeekerService, JobSeekerService>();
-
-
-            builder.Services.AddScoped<IEmployerRepository, EmployerRepository>();
-            builder.Services.AddScoped<IEmployerService, EmployerService>();
-
-            builder.Services.AddScoped<IJobListingRepository, JobListingRepository>();
-            builder.Services.AddScoped<IJobListingService, JobListingService>();
-
-
-            builder.Services.AddScoped<IApplicationRepository, ApplicationRepository>();
-            builder.Services.AddScoped<IApplicationService, ApplicationService>();
-
-            builder.Services.AddScoped<IResumeRepository, ResumeRepository>();
-            builder.Services.AddScoped<IResumeService, ResumeService>();
-
-
-            builder.Services.AddScoped<IEmailService, EmailService>();
-            builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
-            builder.Services.AddScoped<INotificationService, NotificationService>();
-
-
-            builder.Services.AddScoped<IAdminRepository, AdminRepository>();
-            builder.Services.AddScoped<IAdminService, AdminService>();
-
-
-            var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-            var secretKey = jwtSettings["SecretKey"]!;
-
-            builder.Services.AddAuthentication(options =>
+            try
             {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            })
-            .AddJwtBearer(options =>
-            {
-                options.TokenValidationParameters = new TokenValidationParameters
+                Log.Information("Starting CareerCrafter API");
+
+                var builder = WebApplication.CreateBuilder(args);
+
+                builder.Host.UseSerilog();
+
+                builder.Services.AddDbContext<AppDbContext>(options =>
+                    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+                builder.Services.AddScoped<IAuthRepository, AuthRepository>();
+                builder.Services.AddScoped<IAuthService, AuthService>();
+
+                builder.Services.AddScoped<IJobSeekerRepository, JobSeekerRepository>();
+                builder.Services.AddScoped<IJobSeekerService, JobSeekerService>();
+
+
+                builder.Services.AddScoped<IEmployerRepository, EmployerRepository>();
+                builder.Services.AddScoped<IEmployerService, EmployerService>();
+
+                builder.Services.AddScoped<IJobListingRepository, JobListingRepository>();
+                builder.Services.AddScoped<IJobListingService, JobListingService>();
+
+
+                builder.Services.AddScoped<IApplicationRepository, ApplicationRepository>();
+                builder.Services.AddScoped<IApplicationService, ApplicationService>();
+
+                builder.Services.AddScoped<IResumeRepository, ResumeRepository>();
+                builder.Services.AddScoped<IResumeService, ResumeService>();
+
+
+                builder.Services.AddScoped<IEmailService, EmailService>();
+                builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+                builder.Services.AddScoped<INotificationService, NotificationService>();
+
+
+                builder.Services.AddScoped<IAdminRepository, AdminRepository>();
+                builder.Services.AddScoped<IAdminService, AdminService>();
+
+                // File storage: "Local" (default, wwwroot/resumes, current behavior unchanged) or
+                // "AzureBlob" (set FileStorage:Provider + FileStorage:AzureBlob:ConnectionString once
+                // a Storage Account exists). ResumeService/AdminService depend only on
+                // IFileStorageService, so switching providers here is the only change needed.
+                var fileStorageProvider = builder.Configuration["FileStorage:Provider"] ?? "Local";
+                if (string.Equals(fileStorageProvider, "AzureBlob", StringComparison.OrdinalIgnoreCase))
                 {
-                    ValidateIssuer = true,
-                    ValidateAudience = true,
-                    ValidateLifetime = true,
-                    ValidateIssuerSigningKey = true,
-                    ValidIssuer = jwtSettings["Issuer"],
-                    ValidAudience = jwtSettings["Audience"],
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
-                };
-            });
-
-
-
-            // Controllers
-            builder.Services.AddControllers();
-
-            builder.Services.AddApiVersioning(options =>
-            {
-                options.DefaultApiVersion = new Asp.Versioning.ApiVersion(1, 0);
-                options.AssumeDefaultVersionWhenUnspecified = true;
-                options.ReportApiVersions = true;
-            })
-            .AddApiExplorer(options =>
-            {
-                options.GroupNameFormat = "'v'VVV";
-                options.SubstituteApiVersionInUrl = true;
-            });
-
-            // Swagger
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen(c =>
-            {
-                c.SwaggerDoc("v1", new OpenApiInfo { Title = "CareerCrafter API", Version = "v1" });
-                c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                    builder.Services.AddSingleton<IFileStorageService, AzureBlobFileStorageService>();
+                }
+                else
                 {
-                    Description = "Enter: Bearer {your token}",
-                    Name = "Authorization",
-                    In = ParameterLocation.Header,
-                    Type = SecuritySchemeType.ApiKey,
-                    Scheme = "Bearer"
-                });
-                c.AddSecurityRequirement(new OpenApiSecurityRequirement
+                    builder.Services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+                }
+
+                var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+                var secretKey = jwtSettings["SecretKey"];
+                if (string.IsNullOrWhiteSpace(secretKey))
                 {
+                    throw new InvalidOperationException(
+                        "JwtSettings:SecretKey is not configured. Set it via 'dotnet user-secrets' locally " +
+                        "or Azure App Service Configuration / Key Vault in production " +
+                        "(see SECURITY-CONFIGURATION.md).");
+                }
+
+                builder.Services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
                     {
-                        new OpenApiSecurityScheme
-                        {
-                            Reference = new OpenApiReference
-                            {
-                                Type = ReferenceType.SecurityScheme,
-                                Id = "Bearer"
-                            }
-                        },
-                        Array.Empty<string>()
-                    }
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwtSettings["Issuer"],
+                        ValidAudience = jwtSettings["Audience"],
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
+                    };
                 });
-            });
 
-            builder.Services.AddCors(options =>
-            {
-                options.AddPolicy("AllowReactApp", policy =>
+
+
+                // Controllers
+                builder.Services.AddControllers();
+
+                builder.Services.AddApiVersioning(options =>
                 {
-                    policy.WithOrigins("http://localhost:5173")
-                          .AllowAnyHeader()
-                          .AllowAnyMethod();
+                    options.DefaultApiVersion = new Asp.Versioning.ApiVersion(1, 0);
+                    options.AssumeDefaultVersionWhenUnspecified = true;
+                    options.ReportApiVersions = true;
+                })
+                .AddApiExplorer(options =>
+                {
+                    options.GroupNameFormat = "'v'VVV";
+                    options.SubstituteApiVersionInUrl = true;
                 });
-            });
+
+                // Swagger
+                builder.Services.AddEndpointsApiExplorer();
+                builder.Services.AddSwaggerGen(c =>
+                {
+                    c.SwaggerDoc("v1", new OpenApiInfo { Title = "CareerCrafter API", Version = "v1" });
+                    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                    {
+                        Description = "Enter: Bearer {your token}",
+                        Name = "Authorization",
+                        In = ParameterLocation.Header,
+                        Type = SecuritySchemeType.ApiKey,
+                        Scheme = "Bearer"
+                    });
+                    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+                    {
+                        {
+                            new OpenApiSecurityScheme
+                            {
+                                Reference = new OpenApiReference
+                                {
+                                    Type = ReferenceType.SecurityScheme,
+                                    Id = "Bearer"
+                                }
+                            },
+                            Array.Empty<string>()
+                        }
+                    });
+                });
+
+                // CORS — allowed origins are configuration-driven so a new Azure frontend URL
+                // is an appsettings/App Service Configuration change, not a code change.
+                var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+                if (allowedOrigins == null || allowedOrigins.Length == 0)
+                {
+                    allowedOrigins = new[] { "http://localhost:5173" };
+                }
+
+                builder.Services.AddCors(options =>
+                {
+                    options.AddPolicy("AllowReactApp", policy =>
+                    {
+                        policy.WithOrigins(allowedOrigins)
+                              .AllowAnyHeader()
+                              .AllowAnyMethod();
+                    });
+                });
+
+                // Health checks for Azure App Service (liveness/readiness probing).
+                builder.Services.AddHealthChecks()
+                    .AddDbContextCheck<AppDbContext>("database");
+
+                var app = builder.Build();
 
 
-            var app = builder.Build();
-            
+                if (app.Environment.IsDevelopment())
+                {
+                    app.UseSwagger();
+                    app.UseSwaggerUI();
+                }
+                app.UseMiddleware<ExceptionMiddleware>();
+                app.UseStaticFiles();
 
-            if (app.Environment.IsDevelopment())
-            {
-                app.UseSwagger();
-                app.UseSwaggerUI();
+                app.UseHttpsRedirection();
+                app.UseCors("AllowReactApp");
+
+                app.UseAuthentication();
+                app.UseAuthorization();
+                app.MapControllers();
+                app.MapHealthChecks("/health");
+
+                app.Run();
             }
-            app.UseMiddleware<ExceptionMiddleware>();
-            app.UseStaticFiles();
-
-            app.UseHttpsRedirection();
-            app.UseCors("AllowReactApp");
-
-            app.UseAuthentication();
-            app.UseAuthorization();
-            app.MapControllers();
-            app.Run();
+            catch (Exception ex)
+            {
+                Log.Fatal(ex, "CareerCrafter API terminated unexpectedly");
+            }
+            finally
+            {
+                Log.CloseAndFlush();
+            }
         }
     }
 }

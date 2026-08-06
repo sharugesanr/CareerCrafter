@@ -1,9 +1,8 @@
-﻿using CareerCrafter.Core.DTOs;
+using CareerCrafter.Core.DTOs;
 using CareerCrafter.Core.Exceptions;
 using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Interfaces;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
@@ -17,28 +16,21 @@ namespace CareerCrafter.Services.Implementations
     {
         private readonly IResumeRepository _resumeRepo;
         private readonly IJobSeekerRepository _jobSeekerRepo;
-        private readonly string _uploadFolder;
+        private readonly IFileStorageService _fileStorage;
 
         private readonly IEmployerRepository _employerRepo;
         private readonly IApplicationRepository _applicationRepo;
 
-        private readonly string _webRootPath;
-
         private static readonly string[] AllowedExtensions = { ".pdf", ".doc", ".docx" };
         private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5MB
 
-        public ResumeService(IResumeRepository resumeRepo, IJobSeekerRepository jobSeekerRepo, IWebHostEnvironment environment, IEmployerRepository employerReop, IApplicationRepository applicationRepo)
+        public ResumeService(IResumeRepository resumeRepo, IJobSeekerRepository jobSeekerRepo, IFileStorageService fileStorage, IEmployerRepository employerReop, IApplicationRepository applicationRepo)
         {
             _resumeRepo = resumeRepo;
             _jobSeekerRepo = jobSeekerRepo;
-            _webRootPath = environment.WebRootPath;
-            _uploadFolder = Path.Combine(_webRootPath, "resumes");
+            _fileStorage = fileStorage;
             _employerRepo = employerReop;
             _applicationRepo = applicationRepo;
-
-
-            if (!Directory.Exists(_uploadFolder))
-                Directory.CreateDirectory(_uploadFolder);
         }
 
         private static ResumeDto MapToDto(Resume resume)
@@ -74,19 +66,22 @@ namespace CareerCrafter.Services.Implementations
                 throw new ValidationException("Only PDF, DOC, and DOCX files are allowed.");
 
 
+            // "resumes/{uniqueFileName}" is a storage-relative key, not a filesystem path — it
+            // resolves under wwwroot for the Local provider and as a blob name for AzureBlob,
+            // so the same value is safe to persist regardless of which provider is active.
             var uniqueFileName = $"{userId}_{DateTime.Now:yyyyMMddHHmmss}_{Path.GetFileName(file.FileName)}";
-            var filePath = Path.Combine(_uploadFolder, uniqueFileName);
+            var storagePath = $"resumes/{uniqueFileName}";
 
-            using (var stream = new FileStream(filePath, FileMode.Create))
+            using (var stream = file.OpenReadStream())
             {
-                await file.CopyToAsync(stream);
+                await _fileStorage.SaveAsync(storagePath, stream);
             }
 
             var resume = new Resume
             {
                 JobSeekerProfileId = jobSeekerProfile.JobSeekerProfileId,
                 FileName = file.FileName,
-                FilePath = $"resumes/{uniqueFileName}",
+                FilePath = storagePath,
                 UploadedAt = DateTime.Now,
                 IsActive = true
             };
@@ -144,10 +139,10 @@ namespace CareerCrafter.Services.Implementations
 
         private async Task<(byte[] FileBytes, string FileName)> ReadResumeFileAsync(Resume resume)
         {
-            var fullPath = Path.Combine(_webRootPath, resume.FilePath);
-            if (!File.Exists(fullPath))
-                throw new NotFoundException("Resume file not found on server.");
-            var bytes = await File.ReadAllBytesAsync(fullPath);
+            if (!await _fileStorage.ExistsAsync(resume.FilePath))
+                throw new NotFoundException("Resume file not found in storage.");
+
+            var bytes = await _fileStorage.ReadAllBytesAsync(resume.FilePath);
             return (bytes, resume.FileName);
         }
 

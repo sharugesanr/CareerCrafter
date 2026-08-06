@@ -18,7 +18,7 @@ namespace CareerCrafter.Tests.Services
     public class AdminServiceTest
     {
         private Mock<IAdminRepository> _adminRepoMock = null!;
-        private Mock<IWebHostEnvironment> _environmentMock = null!;
+        private Mock<IFileStorageService> _fileStorageMock = null;
         private AdminService _adminService = null!;
 
         [SetUp]
@@ -26,15 +26,11 @@ namespace CareerCrafter.Tests.Services
         {
             _adminRepoMock = new Mock<IAdminRepository>();
 
-            _environmentMock = new Mock<IWebHostEnvironment>();
-
-            _environmentMock
-                .Setup(x => x.WebRootPath)
-                .Returns(Path.GetTempPath());
+            _fileStorageMock = new Mock<IFileStorageService>();
 
             _adminService = new AdminService(
-                _adminRepoMock.Object,
-                _environmentMock.Object);
+    _adminRepoMock.Object,
+    _fileStorageMock.Object);
         }
 
 

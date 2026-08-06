@@ -1,9 +1,9 @@
-﻿using Asp.Versioning;
+using Asp.Versioning;
 using CareerCrafter.Core.DTOs;
 using CareerCrafter.Services.Interfaces;
-using log4net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace CareerCrafter.API.Controllers
 {
@@ -13,103 +13,58 @@ namespace CareerCrafter.API.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
-        private static readonly ILog _logger = LogManager.GetLogger(typeof(AuthController));
+        private readonly ILogger<AuthController> _logger;
 
-        public AuthController(IAuthService authService)
+        public AuthController(IAuthService authService, ILogger<AuthController> logger)
         {
             _authService = authService;
+            _logger = logger;
         }
 
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterDto dto)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                    return BadRequest(ModelState);
-                var result = await _authService.RegisterAsync(dto);
-                _logger.Info($"User {dto.Email} registered successfully as {dto.Role}");
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"Registration failed for {dto.Email} - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var result = await _authService.RegisterAsync(dto);
+            _logger.LogInformation("User {Email} registered successfully as {Role}", dto.Email, dto.Role);
+            return Ok(result);
         }
 
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                    return BadRequest(ModelState);
-                var result = await _authService.LoginAsync(dto);
-                _logger.Info($"User {dto.Email} logged in successfully");
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"Failed login attempt for {dto.Email} - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var result = await _authService.LoginAsync(dto);
+            _logger.LogInformation("User {Email} logged in successfully", dto.Email);
+            return Ok(result);
         }
 
         [HttpPost("forgot-password")]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                    return BadRequest(ModelState);
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
-                await _authService.ForgotPasswordAsync(dto);
+            await _authService.ForgotPasswordAsync(dto);
+            _logger.LogInformation("Password reset OTP sent to {Email}", dto.Email);
 
-                _logger.Info($"Password reset OTP sent to {dto.Email}");
-
-                return Ok(new
-                {
-                    message = "OTP sent successfully."
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"Forgot password failed for {dto.Email} - {ex.Message}");
-
-                return BadRequest(new
-                {
-                    message = ex.Message
-                });
-            }
+            return Ok(new { message = "OTP sent successfully." });
         }
 
         [HttpPost("reset-password")]
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
         {
-            try
-            {
-                if (!ModelState.IsValid)
-                    return BadRequest(ModelState);
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
 
-                await _authService.ResetPasswordAsync(dto);
+            await _authService.ResetPasswordAsync(dto);
+            _logger.LogInformation("Password reset successful for {Email}", dto.Email);
 
-                _logger.Info($"Password reset successful for {dto.Email}");
-
-                return Ok(new
-                {
-                    message = "Password reset successful."
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"Password reset failed for {dto.Email} - {ex.Message}");
-
-                return BadRequest(new
-                {
-                    message = ex.Message
-                });
-            }
+            return Ok(new { message = "Password reset successful." });
         }
     }
 }

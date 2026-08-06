@@ -59,11 +59,15 @@ namespace CareerCrafter.Services.Implementations
 
             await _authRepository.AddUserAsync(user);
 
+            // Set the navigation property (not UserId) — user.UserId is still 0 here because
+            // AddUserAsync no longer saves immediately. EF Core's change tracker resolves the
+            // foreign key correctly from the User/Profile relationship once SaveChangesAsync
+            // below commits both rows together in a single insert.
             if (dto.Role == "Employer")
             {
                 await _authRepository.AddEmployerProfileAsync(new EmployerProfile
                 {
-                    UserId = user.UserId,
+                    User = user,
                     CompanyName = dto.CompanyName ?? "Not Specified"
                 });
             }
@@ -71,10 +75,11 @@ namespace CareerCrafter.Services.Implementations
             {
                 await _authRepository.AddJobSeekerProfileAsync(new JobSeekerProfile
                 {
-                    UserId = user.UserId
+                    User = user
                 });
             }
 
+            // Single SaveChanges: User + profile commit together, so registration is atomic.
             await _authRepository.SaveChangesAsync();
             try
             {

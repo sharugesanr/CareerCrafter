@@ -1,5 +1,5 @@
-﻿using CareerCrafter.Core.Exceptions;
-using log4net;
+using CareerCrafter.Core.Exceptions;
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Text.Json;
 
@@ -8,11 +8,12 @@ namespace CareerCrafter.API.Middlewares
     public class ExceptionMiddleware
     {
         private readonly RequestDelegate _next;
-        private static readonly ILog _log = LogManager.GetLogger(typeof(ExceptionMiddleware));
+        private readonly ILogger<ExceptionMiddleware> _logger;
 
-        public ExceptionMiddleware(RequestDelegate next)
+        public ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddleware> logger)
         {
             _next = next;
+            _logger = logger;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -23,27 +24,27 @@ namespace CareerCrafter.API.Middlewares
             }
             catch (NotFoundException ex)
             {
-                _log.Warn($"Not found: {ex.Message}");
+                _logger.LogWarning("Not found: {Message}", ex.Message);
                 await WriteResponse(context, HttpStatusCode.NotFound, ex.Message);
             }
             catch (UnauthorizedException ex)
             {
-                _log.Warn($"Unauthorized: {ex.Message}");
+                _logger.LogWarning("Unauthorized: {Message}", ex.Message);
                 await WriteResponse(context, HttpStatusCode.Forbidden, ex.Message);
             }
             catch (ValidationException ex)
             {
-                _log.Warn($"Validation error: {ex.Message}");
+                _logger.LogWarning("Validation error: {Message}", ex.Message);
                 await WriteResponse(context, HttpStatusCode.BadRequest, ex.Message);
             }
             catch (DuplicateException ex)
             {
-                _log.Warn($"Duplicate error: {ex.Message}");
+                _logger.LogWarning("Duplicate error: {Message}", ex.Message);
                 await WriteResponse(context, HttpStatusCode.Conflict, ex.Message);
             }
             catch (Exception ex)
             {
-                _log.Error($"Unhandled exception at {context.Request.Path}", ex);
+                _logger.LogError(ex, "Unhandled exception at {Path}", context.Request.Path);
                 await WriteResponse(context, HttpStatusCode.InternalServerError, "An unexpected error occurred. Please try again later.");
             }
         }

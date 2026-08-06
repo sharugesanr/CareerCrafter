@@ -1,7 +1,8 @@
-﻿using Asp.Versioning;
+using Asp.Versioning;
 using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace CareerCrafter.API.Controllers
 {
@@ -12,74 +13,41 @@ namespace CareerCrafter.API.Controllers
     public class AdminController : ControllerBase
     {
         private readonly IAdminService _adminService;
-        private static readonly log4net.ILog _logger = log4net.LogManager.GetLogger(typeof(AdminController));
+        private readonly ILogger<AdminController> _logger;
 
-        public AdminController(IAdminService adminService)
+        public AdminController(IAdminService adminService, ILogger<AdminController> logger)
         {
             _adminService = adminService;
+            _logger = logger;
         }
 
         [HttpGet("stats")]
         public async Task<IActionResult> GetPlatformStats()
         {
-            try
-            {
-                var result = await _adminService.GetPlatformStatsAsync();
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"GetPlatformStats failed - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _adminService.GetPlatformStatsAsync();
+            return Ok(result);
         }
 
         [HttpGet("users")]
         public async Task<IActionResult> GetAllUsers()
         {
-            try
-            {
-                var result = await _adminService.GetAllUsersAsync();
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"GetAllUsers failed - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _adminService.GetAllUsersAsync();
+            return Ok(result);
         }
 
         [HttpGet("jobs")]
         public async Task<IActionResult> GetAllJobs()
         {
-            try
-            {
-                var result = await _adminService.GetAllJobsAsync();
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"GetAllJobs failed - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _adminService.GetAllJobsAsync();
+            return Ok(result);
         }
 
         [HttpDelete("purge-resumes")]
         public async Task<IActionResult> PurgeDeletedResumes()
         {
-            try
-            {
-                var result = await _adminService.PurgeDeletedResumesAsync();
-
-                _logger.Info($"Admin Purge Resumes - Deleted: {result.Deleted}, Skipped: {result.Skipped}");
-
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"PurgeDeletedResumes failed - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _adminService.PurgeDeletedResumesAsync();
+            _logger.LogInformation("Admin purge resumes - Deleted: {Deleted}, Skipped: {Skipped}", result.Deleted, result.Skipped);
+            return Ok(result);
         }
     }
 }

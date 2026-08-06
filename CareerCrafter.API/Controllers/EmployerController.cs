@@ -1,9 +1,10 @@
-﻿using Asp.Versioning;
+using Asp.Versioning;
 using CareerCrafter.Core.DTOs;
 using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using System.Security.Claims;
 
 namespace CareerCrafter.API.Controllers
@@ -15,11 +16,12 @@ namespace CareerCrafter.API.Controllers
     public class EmployerController : ControllerBase
     {
         private readonly IEmployerService _service;
-        private static readonly log4net.ILog _logger = log4net.LogManager.GetLogger(typeof(EmployerController));
+        private readonly ILogger<EmployerController> _logger;
 
-        public EmployerController(IEmployerService service)
+        public EmployerController(IEmployerService service, ILogger<EmployerController> logger)
         {
             _service = service;
+            _logger = logger;
         }
 
         private int GetUserId() =>
@@ -28,32 +30,16 @@ namespace CareerCrafter.API.Controllers
         [HttpGet("profile")]
         public async Task<IActionResult> GetProfile()
         {
-            try
-            {
-                var result = await _service.GetProfileAsync(GetUserId());
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"GetProfile failed for user {GetUserId()} - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _service.GetProfileAsync(GetUserId());
+            return Ok(result);
         }
 
         [HttpPut("profile")]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateEmployerProfileDto dto)
         {
-            try
-            {
-                var result = await _service.UpdateProfileAsync(GetUserId(), dto);
-                _logger.Info($"User {GetUserId()} updated employer profile successfully");
-                return Ok(result);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"UpdateProfile failed for user {GetUserId()} - {ex.Message}");
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _service.UpdateProfileAsync(GetUserId(), dto);
+            _logger.LogInformation("User {UserId} updated employer profile successfully", GetUserId());
+            return Ok(result);
         }
     }
 }

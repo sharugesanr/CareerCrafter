@@ -2,6 +2,7 @@
 using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Implementations;
+using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Moq;
@@ -19,7 +20,7 @@ namespace CareerCrafter.Tests.Services
     {
         private Mock<IResumeRepository> _resumeRepoMock = null!;
         private Mock<IJobSeekerRepository> _jobSeekerRepoMock = null!;
-        private Mock<IWebHostEnvironment> _envMock = null!;
+        private Mock<IFileStorageService> _fileStorageMock;
         private ResumeService _service = null!;
         private string _testWebRootPath = null!;
         private Mock<IEmployerRepository> _employerRepoMock = null!;
@@ -30,16 +31,21 @@ namespace CareerCrafter.Tests.Services
         {
             _resumeRepoMock = new Mock<IResumeRepository>();
             _jobSeekerRepoMock = new Mock<IJobSeekerRepository>();
-            _envMock = new Mock<IWebHostEnvironment>();
+            _fileStorageMock = new Mock<IFileStorageService>();
 
             _employerRepoMock = new Mock<IEmployerRepository>();
             _applicationRepoMock = new Mock<IApplicationRepository>();
 
             // use a temp folder so tests don't touch the real wwwroot
             _testWebRootPath = Path.Combine(Path.GetTempPath(), "CareerCrafterTestWebRoot");
-            _envMock.Setup(e => e.WebRootPath).Returns(_testWebRootPath);
 
-            _service = new ResumeService(_resumeRepoMock.Object, _jobSeekerRepoMock.Object, _envMock.Object, _employerRepoMock.Object,_applicationRepoMock.Object);
+
+            _service = new ResumeService(
+    _resumeRepoMock.Object,
+    _jobSeekerRepoMock.Object,
+    _fileStorageMock.Object,
+    _employerRepoMock.Object,
+    _applicationRepoMock.Object);
         }
 
         [TearDown]

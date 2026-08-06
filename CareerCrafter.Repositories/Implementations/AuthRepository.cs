@@ -24,11 +24,14 @@ namespace CareerCrafter.Repositories.Implementations
             return await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
         }
 
-        public async Task<User> AddUserAsync(User user)
+        public Task<User> AddUserAsync(User user)
         {
+            // Deliberately does NOT call SaveChangesAsync here. Registration must be atomic:
+            // the User row and its Employer/JobSeeker profile are committed together in a single
+            // SaveChangesAsync() call from AuthService.RegisterAsync, so a failure creating the
+            // profile can never leave an orphaned User row with no profile.
             _context.Users.Add(user);
-            await _context.SaveChangesAsync();
-            return user;
+            return Task.FromResult(user);
         }
 
         public async Task AddEmployerProfileAsync(EmployerProfile profile)
