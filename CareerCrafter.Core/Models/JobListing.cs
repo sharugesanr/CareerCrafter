@@ -28,7 +28,23 @@ namespace CareerCrafter.Core.Models
 
         public bool? IsActive { get; set; }
 
+        /// <summary>
+        /// True when this listing should only be visible/searchable to existing
+        /// employees (Internal Mobility, Phase 7). Defaults to false — public by default.
+        /// </summary>
+        public bool? IsInternalOnly { get; set; }
+
+        /// <summary>
+        /// JSON-serialized embedding vector of this listing's description/requirements,
+        /// populated in Phase 5 (T39) for semantic candidate matching.
+        /// </summary>
+        public string? EmbeddingVector { get; set; }
+
+        public DateTime? EmbeddingUpdatedAt { get; set; }
+
         public virtual ICollection<Application> Applications { get; set; } = new List<Application>();
+
+        public virtual ICollection<MatchResult> MatchResults { get; set; } = new List<MatchResult>();
 
         public virtual EmployerProfile EmployerProfile { get; set; } = null!;
     }

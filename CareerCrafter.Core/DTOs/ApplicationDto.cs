@@ -17,6 +17,12 @@ namespace CareerCrafter.Core.DTOs
         public DateTime? AppliedAt { get; set; }
         public string? CoverNote { get; set; }
         public int ResumeId { get; set; }
+
+        /// <summary>Populated once Phase 5 matching exists; null for applications predating it.</summary>
+        public decimal? MatchScore { get; set; }
+
+        /// <summary>Human-readable match rationale from the referenced MatchResult, if any.</summary>
+        public string? MatchExplanationSummary { get; set; }
     }
 
     public class CreateApplicationDto
@@ -47,5 +53,11 @@ namespace CareerCrafter.Core.DTOs
         public string? CoverNote { get; set; }
         public int ResumeId { get; set; }
         public string ResumeFileName { get; set; } = string.Empty;
+
+        /// <summary>Populated once Phase 5 matching exists; null for applications predating it.</summary>
+        public decimal? MatchScore { get; set; }
+
+        /// <summary>Human-readable match rationale from the referenced MatchResult, if any.</summary>
+        public string? MatchExplanationSummary { get; set; }
     }
 }

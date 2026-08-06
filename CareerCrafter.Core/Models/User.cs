@@ -25,5 +25,7 @@ namespace CareerCrafter.Core.Models
         public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
 
         public virtual ICollection<PasswordResetOtp> PasswordResetOtps { get; set; } = new List<PasswordResetOtp>();
+
+        public virtual ICollection<ChatSession> ChatSessions { get; set; } = new List<ChatSession>();
     }
 }
