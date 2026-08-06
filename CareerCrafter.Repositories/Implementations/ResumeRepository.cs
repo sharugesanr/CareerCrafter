@@ -34,6 +34,14 @@ namespace CareerCrafter.Repositories.Implementations
                 .ToListAsync();
         }
 
+        public async Task<List<Resume>> GetAllActiveResumesAsync()
+        {
+            return await _context.Resumes
+                .Where(r => r.IsActive == true)
+                .OrderBy(r => r.ResumeId)
+                .ToListAsync();
+        }
+
         public async Task AddAsync(Resume resume)
         {
             await _context.Resumes.AddAsync(resume);

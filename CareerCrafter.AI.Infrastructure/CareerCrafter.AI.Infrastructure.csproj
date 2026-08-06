@@ -9,7 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CareerCrafter.Core\CareerCrafter.Core.csproj" />
     <ProjectReference Include="..\CareerCrafter.Data\CareerCrafter.Data.csproj" />
-    <ProjectReference Include="..\CareerCrafter.Services\CareerCrafter.Services.csproj" />
+
   </ItemGroup>
 
   <ItemGroup>

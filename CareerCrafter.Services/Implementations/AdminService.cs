@@ -2,6 +2,7 @@ using CareerCrafter.Core.DTOs;
 using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Interfaces;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,11 +15,25 @@ namespace CareerCrafter.Services.Implementations
     {
         private readonly IAdminRepository _adminRepository;
         private readonly IFileStorageService _fileStorage;
+        private readonly IResumeRepository _resumeRepo;
+        private readonly ISkillProfileRepository _skillProfileRepo;
+        private readonly IResumeParsingService _resumeParsingService;
+        private readonly ILogger<AdminService> _logger;
 
-        public AdminService(IAdminRepository adminRepository, IFileStorageService fileStorage)
+        public AdminService(
+            IAdminRepository adminRepository,
+            IFileStorageService fileStorage,
+            IResumeRepository resumeRepo,
+            ISkillProfileRepository skillProfileRepo,
+            IResumeParsingService resumeParsingService,
+            ILogger<AdminService> logger)
         {
             _adminRepository = adminRepository;
             _fileStorage = fileStorage;
+            _resumeRepo = resumeRepo;
+            _skillProfileRepo = skillProfileRepo;
+            _resumeParsingService = resumeParsingService;
+            _logger = logger;
         }
 
         public async Task<AdminPurgeResultDto> PurgeDeletedResumesAsync()
@@ -118,6 +133,52 @@ namespace CareerCrafter.Services.Implementations
                 TotalEmployers = await _adminRepository.CountUsersByRoleAsync("Employer"),
                 TotalActiveJobs = await _adminRepository.CountActiveJobsAsync(),
                 TotalApplications = await _adminRepository.CountTotalApplicationsAsync()
+            };
+        }
+
+        public async Task<SkillProfileBackfillResultDto> BackfillResumeSkillProfilesAsync()
+        {
+            var resumes = await _resumeRepo.GetAllActiveResumesAsync();
+
+            int processed = 0, skipped = 0, failed = 0;
+
+            foreach (var resume in resumes)
+            {
+                var existingAIExtracted = await _skillProfileRepo.GetByJobSeekerProfileIdAndSourceAsync(
+                    resume.JobSeekerProfileId, "AIExtracted");
+
+                if (existingAIExtracted.Count > 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                try
+                {
+                    if (!await _fileStorage.ExistsAsync(resume.FilePath))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    var fileBytes = await _fileStorage.ReadAllBytesAsync(resume.FilePath);
+                    await _resumeParsingService.ProcessResumeAsync(
+                        resume.ResumeId, resume.JobSeekerProfileId, fileBytes, resume.FileName);
+                    processed++;
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    _logger.LogWarning(ex, "Backfill: AI resume parsing failed for resume {ResumeId}.", resume.ResumeId);
+                }
+            }
+
+            return new SkillProfileBackfillResultDto
+            {
+                Processed = processed,
+                Skipped = skipped,
+                Failed = failed,
+                Message = $"{processed} resume(s) parsed, {skipped} skipped (already had AI-extracted skills or file missing), {failed} failed."
             };
         }
     }

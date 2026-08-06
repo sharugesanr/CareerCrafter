@@ -77,6 +77,16 @@ namespace CareerCrafter.API
                 // feature yet calls these (Phase 4+ does) — this just wires the plumbing in.
                 builder.Services.AddAIInfrastructure(builder.Configuration);
 
+                // Phase 4 — AI Resume Understanding + Skill Profiling: resume text extraction
+                // (PdfPig/OpenXml), Groq-backed structured parsing, deterministic taxonomy
+                // normalization, and the candidate-facing skill profile CRUD service.
+                builder.Services.AddScoped<ISkillTaxonomyRepository, SkillTaxonomyRepository>();
+                builder.Services.AddScoped<ISkillProfileRepository, SkillProfileRepository>();
+                builder.Services.AddScoped<IResumeTextExtractorService, ResumeTextExtractorService>();
+                builder.Services.AddScoped<ISkillNormalizationService, SkillNormalizationService>();
+                builder.Services.AddScoped<ISkillProfileService, SkillProfileService>();
+                builder.Services.AddScoped<IResumeParsingService, ResumeParsingService>();
+
                 // File storage: "Local" (default, wwwroot/resumes, current behavior unchanged) or
                 // "AzureBlob" (set FileStorage:Provider + FileStorage:AzureBlob:ConnectionString once
                 // a Storage Account exists). ResumeService/AdminService depend only on

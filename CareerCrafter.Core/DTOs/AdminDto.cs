@@ -40,4 +40,19 @@ namespace CareerCrafter.Core.DTOs
 
         public string Message { get; set; } = string.Empty;
     }
+
+    /// <summary>
+    /// Result of the one-time AI skill-profile backfill job (Phase 4 / T36), which runs the
+    /// resume-parsing pipeline against resumes uploaded before this phase existed.
+    /// </summary>
+    public class SkillProfileBackfillResultDto
+    {
+        public int Processed { get; set; }
+
+        public int Skipped { get; set; }
+
+        public int Failed { get; set; }
+
+        public string Message { get; set; } = string.Empty;
+    }
 }

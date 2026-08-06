@@ -4,6 +4,7 @@ using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,17 +21,28 @@ namespace CareerCrafter.Services.Implementations
 
         private readonly IEmployerRepository _employerRepo;
         private readonly IApplicationRepository _applicationRepo;
+        private readonly IResumeParsingService _resumeParsingService;
+        private readonly ILogger<ResumeService> _logger;
 
         private static readonly string[] AllowedExtensions = { ".pdf", ".doc", ".docx" };
         private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5MB
 
-        public ResumeService(IResumeRepository resumeRepo, IJobSeekerRepository jobSeekerRepo, IFileStorageService fileStorage, IEmployerRepository employerReop, IApplicationRepository applicationRepo)
+        public ResumeService(
+            IResumeRepository resumeRepo,
+            IJobSeekerRepository jobSeekerRepo,
+            IFileStorageService fileStorage,
+            IEmployerRepository employerReop,
+            IApplicationRepository applicationRepo,
+            IResumeParsingService resumeParsingService,
+            ILogger<ResumeService> logger)
         {
             _resumeRepo = resumeRepo;
             _jobSeekerRepo = jobSeekerRepo;
             _fileStorage = fileStorage;
             _employerRepo = employerReop;
             _applicationRepo = applicationRepo;
+            _resumeParsingService = resumeParsingService;
+            _logger = logger;
         }
 
         private static ResumeDto MapToDto(Resume resume)
@@ -72,9 +84,19 @@ namespace CareerCrafter.Services.Implementations
             var uniqueFileName = $"{userId}_{DateTime.Now:yyyyMMddHHmmss}_{Path.GetFileName(file.FileName)}";
             var storagePath = $"resumes/{uniqueFileName}";
 
-            using (var stream = file.OpenReadStream())
+            // Buffered once into memory (files are capped at 5MB above) so the same bytes can
+            // back both the storage write and the AI text-extraction pass below, without
+            // re-reading the original IFormFile stream (which cannot be rewound after disposal).
+            byte[] fileBytes;
+            using (var buffer = new MemoryStream())
             {
-                await _fileStorage.SaveAsync(storagePath, stream);
+                await file.CopyToAsync(buffer);
+                fileBytes = buffer.ToArray();
+            }
+
+            using (var uploadStream = new MemoryStream(fileBytes))
+            {
+                await _fileStorage.SaveAsync(storagePath, uploadStream);
             }
 
             var resume = new Resume
@@ -88,6 +110,22 @@ namespace CareerCrafter.Services.Implementations
 
             await _resumeRepo.AddAsync(resume);
             await _resumeRepo.SaveChangesAsync();
+
+            // AI Resume Understanding (Phase 4 / T33): parse the resume and populate the
+            // candidate's skill profile immediately after upload. Deliberately non-blocking on
+            // failure — the resume upload has already succeeded and must not depend on the AI
+            // provider's availability, so any parsing error is logged as a warning only.
+            try
+            {
+                await _resumeParsingService.ProcessResumeAsync(
+                    resume.ResumeId, jobSeekerProfile.JobSeekerProfileId, fileBytes, file.FileName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex,
+                    "AI resume parsing failed for resume {ResumeId}; the upload itself succeeded and is unaffected.",
+                    resume.ResumeId);
+            }
 
             return MapToDto(resume);
         }

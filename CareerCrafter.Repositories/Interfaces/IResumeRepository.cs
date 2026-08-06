@@ -11,6 +11,13 @@ namespace CareerCrafter.Repositories.Interfaces
     {
         Task<Resume?> GetByIdAsync(int resumeId);
         Task<List<Resume>> GetActiveByJobSeekerProfileIdAsync(int jobSeekerProfileId);
+
+        /// <summary>
+        /// All active resumes across every candidate, used by the Phase 4 / T36 one-time AI
+        /// skill-profile backfill job to parse resumes uploaded before this phase existed.
+        /// </summary>
+        Task<List<Resume>> GetAllActiveResumesAsync();
+
         Task AddAsync(Resume resume);
         Task UpdateAsync(Resume resume);
         Task SaveChangesAsync();

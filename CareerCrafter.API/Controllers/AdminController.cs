@@ -49,5 +49,15 @@ namespace CareerCrafter.API.Controllers
             _logger.LogInformation("Admin purge resumes - Deleted: {Deleted}, Skipped: {Skipped}", result.Deleted, result.Skipped);
             return Ok(result);
         }
+
+        [HttpPost("backfill-skill-profiles")]
+        public async Task<IActionResult> BackfillSkillProfiles()
+        {
+            var result = await _adminService.BackfillResumeSkillProfilesAsync();
+            _logger.LogInformation(
+                "Admin backfill skill profiles - Processed: {Processed}, Skipped: {Skipped}, Failed: {Failed}",
+                result.Processed, result.Skipped, result.Failed);
+            return Ok(result);
+        }
     }
 }

@@ -4,6 +4,7 @@ using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Implementations;
 using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
 using System;
@@ -20,6 +21,10 @@ namespace CareerCrafter.Tests.Services
         private Mock<IAdminRepository> _adminRepoMock = null!;
         private Mock<IFileStorageService> _fileStorageMock = null;
         private AdminService _adminService = null!;
+        private Mock<IResumeRepository> _resumeRepoMock;
+        private Mock<ISkillProfileRepository> _skillProfileRepoMock;
+        private Mock<IResumeParsingService> _resumeParsingServiceMock;
+        private Mock<ILogger<AdminService>> _loggerMock;
 
         [SetUp]
         public void SetUp()
@@ -27,14 +32,22 @@ namespace CareerCrafter.Tests.Services
             _adminRepoMock = new Mock<IAdminRepository>();
 
             _fileStorageMock = new Mock<IFileStorageService>();
+            _resumeRepoMock = new Mock<IResumeRepository>();
+            _skillProfileRepoMock = new Mock<ISkillProfileRepository>();
+            _resumeParsingServiceMock = new Mock<IResumeParsingService>();
+            _loggerMock = new Mock<ILogger<AdminService>>();
 
             _adminService = new AdminService(
     _adminRepoMock.Object,
-    _fileStorageMock.Object);
+    _fileStorageMock.Object,
+    _resumeRepoMock.Object,
+    _skillProfileRepoMock.Object,
+    _resumeParsingServiceMock.Object,
+    _loggerMock.Object);
         }
 
 
-        [Test]
+            [Test]
         public async Task GetPlatformStatsAsync_ReturnsCorrectCounts()
         {
             
@@ -299,7 +312,7 @@ namespace CareerCrafter.Tests.Services
         }
 
         [Test]
-        public async Task PurgeDeletedResumesAsync_MixedResumes_DeletesAndSkipsCorrectly()
+         public async Task PurgeDeletedResumesAsync_MixedResumes_DeletesAndSkipsCorrectly()
         {
             
             var resumes = new List<Resume>

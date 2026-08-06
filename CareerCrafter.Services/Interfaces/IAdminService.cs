@@ -16,5 +16,12 @@ namespace CareerCrafter.Services.Interfaces
         Task<PlatformStatsDto> GetPlatformStatsAsync();
 
         Task<AdminPurgeResultDto> PurgeDeletedResumesAsync();
+
+        /// <summary>
+        /// One-time job (Phase 4 / T36): runs AI resume parsing against every active resume
+        /// whose candidate has no AIExtracted skill-profile rows yet — i.e. resumes uploaded
+        /// before this phase existed. Safe to re-run; already-parsed candidates are skipped.
+        /// </summary>
+        Task<SkillProfileBackfillResultDto> BackfillResumeSkillProfilesAsync();
     }
 }

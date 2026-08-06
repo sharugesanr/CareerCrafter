@@ -12,12 +12,19 @@
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <PackageReference Include="MailKit" Version="4.17.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
+    <!-- Phase 4 — AI Resume Understanding: pure managed resume text extraction, no native
+         dependencies (PdfPig for .pdf, OpenXml SDK for .docx). -->
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.1.0" />
+	  <PackageReference Include="UglyToad.PdfPig" Version="1.7.0-custom-5" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\CareerCrafter.Core\CareerCrafter.Core.csproj" />
     <ProjectReference Include="..\CareerCrafter.Data\CareerCrafter.Data.csproj" />
     <ProjectReference Include="..\CareerCrafter.Repositories\CareerCrafter.Repositories.csproj" />
+    <!-- Phase 4 — resume parsing/skill services call IChatCompletionService, IEmbeddingService,
+         IAIResponseCache, and the prompt template registry from the AI infrastructure project. -->
+    <ProjectReference Include="..\CareerCrafter.AI.Infrastructure\CareerCrafter.AI.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

@@ -5,6 +5,7 @@ using CareerCrafter.Services.Implementations;
 using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
 using System;
@@ -25,6 +26,8 @@ namespace CareerCrafter.Tests.Services
         private string _testWebRootPath = null!;
         private Mock<IEmployerRepository> _employerRepoMock = null!;
         private Mock<IApplicationRepository> _applicationRepoMock = null!;
+        private Mock<IResumeParsingService> _resumeParsingServiceMock;
+        private Mock<ILogger<ResumeService>> _loggerMock;
 
         [SetUp]
         public void SetUp()
@@ -35,6 +38,8 @@ namespace CareerCrafter.Tests.Services
 
             _employerRepoMock = new Mock<IEmployerRepository>();
             _applicationRepoMock = new Mock<IApplicationRepository>();
+            _resumeParsingServiceMock = new Mock<IResumeParsingService>();
+            _loggerMock = new Mock<ILogger<ResumeService>>();
 
             // use a temp folder so tests don't touch the real wwwroot
             _testWebRootPath = Path.Combine(Path.GetTempPath(), "CareerCrafterTestWebRoot");
@@ -45,7 +50,9 @@ namespace CareerCrafter.Tests.Services
     _jobSeekerRepoMock.Object,
     _fileStorageMock.Object,
     _employerRepoMock.Object,
-    _applicationRepoMock.Object);
+    _applicationRepoMock.Object,
+    _resumeParsingServiceMock.Object,
+    _loggerMock.Object);
         }
 
         [TearDown]
