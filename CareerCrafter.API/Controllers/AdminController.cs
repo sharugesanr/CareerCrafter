@@ -79,5 +79,19 @@ namespace CareerCrafter.API.Controllers
                 result.Processed, result.Skipped, result.Failed);
             return Ok(result);
         }
+
+        [HttpGet("match-quality")]
+        public async Task<IActionResult> GetMatchQualityStats()
+        {
+            var result = await _adminService.GetMatchQualityStatsAsync();
+            return Ok(result);
+        }
+
+        [HttpGet("application-funnel")]
+        public async Task<IActionResult> GetApplicationFunnelStats()
+        {
+            var result = await _adminService.GetApplicationFunnelStatsAsync();
+            return Ok(result);
+        }
     }
 }

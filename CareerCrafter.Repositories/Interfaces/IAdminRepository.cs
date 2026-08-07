@@ -21,5 +21,11 @@ namespace CareerCrafter.Repositories.Interfaces
 
         Task<List<Resume>> GetSoftDeletedResumesAsync();
         Task DeleteResumesAsync(List<Resume> resumes);
+
+        /// <summary>All computed match results, for the Phase 6 recruiter-dashboard match-quality aggregate (T49).</summary>
+        Task<List<MatchResult>> GetAllMatchResultsAsync();
+
+        /// <summary>All applications, for the Phase 6 recruiter-dashboard pipeline-funnel aggregate (T50).</summary>
+        Task<List<Application>> GetAllApplicationsAsync();
     }
 }

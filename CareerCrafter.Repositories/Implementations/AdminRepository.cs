@@ -67,7 +67,17 @@ namespace CareerCrafter.Repositories.Implementations
             await _context.SaveChangesAsync();
         }
 
+        public async Task<List<MatchResult>> GetAllMatchResultsAsync()
+        {
+            return await _context.MatchResults
+                .ToListAsync();
+        }
 
+        public async Task<List<Application>> GetAllApplicationsAsync()
+        {
+            return await _context.Applications
+                .ToListAsync();
+        }
 
     }
 }

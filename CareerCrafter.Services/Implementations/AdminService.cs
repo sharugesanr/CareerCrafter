@@ -197,5 +197,57 @@ namespace CareerCrafter.Services.Implementations
         {
             return await _skillEmbeddingService.BackfillAllAsync();
         }
+
+        public async Task<MatchQualityStatsDto> GetMatchQualityStatsAsync()
+        {
+            var matchResults = await _adminRepository.GetAllMatchResultsAsync();
+            var applications = await _adminRepository.GetAllApplicationsAsync();
+
+            var scores = matchResults.Select(m => m.OverallScore).ToList();
+            var applicationScores = applications
+                .Where(a => a.MatchScore.HasValue)
+                .Select(a => a.MatchScore!.Value)
+                .ToList();
+
+            return new MatchQualityStatsDto
+            {
+                TotalMatchResultsComputed = scores.Count,
+                AverageOverallScore = scores.Count > 0 ? Math.Round(scores.Average(), 2) : 0,
+                ExcellentCount = scores.Count(s => s >= 80),
+                GoodCount = scores.Count(s => s >= 60 && s < 80),
+                FairCount = scores.Count(s => s >= 40 && s < 60),
+                PoorCount = scores.Count(s => s < 40),
+                ApplicationsWithScoreCount = applicationScores.Count,
+                AverageApplicationMatchScore = applicationScores.Count > 0
+                    ? Math.Round(applicationScores.Average(), 2)
+                    : (decimal?)null
+            };
+        }
+
+        public async Task<ApplicationFunnelStatsDto> GetApplicationFunnelStatsAsync()
+        {
+            var applications = await _adminRepository.GetAllApplicationsAsync();
+            var total = applications.Count;
+
+            int CountByStatus(string status) => applications.Count(a => a.Status == status);
+
+            var applied = CountByStatus("Applied");
+            var reviewed = CountByStatus("Reviewed");
+            var shortlisted = CountByStatus("Shortlisted");
+            var rejected = CountByStatus("Rejected");
+            var withdrawn = CountByStatus("Withdrawn");
+
+            return new ApplicationFunnelStatsDto
+            {
+                TotalApplications = total,
+                AppliedCount = applied,
+                ReviewedCount = reviewed,
+                ShortlistedCount = shortlisted,
+                RejectedCount = rejected,
+                WithdrawnCount = withdrawn,
+                ShortlistRate = total > 0 ? Math.Round((decimal)shortlisted / total * 100, 2) : 0,
+                RejectionRate = total > 0 ? Math.Round((decimal)rejected / total * 100, 2) : 0
+            };
+        }
     }
 }

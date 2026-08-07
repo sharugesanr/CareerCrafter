@@ -5,6 +5,8 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState(null)
   const [users, setUsers] = useState([])
   const [jobs, setJobs] = useState([])
+  const [matchQuality, setMatchQuality] = useState(null)
+  const [funnel, setFunnel] = useState(null)
   const [activeTab, setActiveTab] = useState('users')
   const [loading, setLoading] = useState(true)
   const [purging, setPurging] = useState(false)
@@ -13,14 +15,18 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [statsRes, usersRes, jobsRes] = await Promise.all([
+        const [statsRes, usersRes, jobsRes, matchQualityRes, funnelRes] = await Promise.all([
           api.get('/admin/stats'),
           api.get('/admin/users'),
-          api.get('/admin/jobs')
+          api.get('/admin/jobs'),
+          api.get('/admin/match-quality'),
+          api.get('/admin/application-funnel')
         ])
         setStats(statsRes.data)
         setUsers(usersRes.data)
         setJobs(jobsRes.data)
+        setMatchQuality(matchQualityRes.data)
+        setFunnel(funnelRes.data)
       } catch (err) {
         console.error(err)
       } finally {
@@ -90,7 +96,7 @@ export default function AdminDashboard() {
 
       {/* Tabs */}
       <ul className="nav nav-tabs mb-4">
-        {['users', 'jobs', 'overview'].map(tab => (
+        {['users', 'jobs', 'insights', 'overview'].map(tab => (
           <li key={tab} className="nav-item">
             <button
               className={`nav-link ${activeTab === tab ? 'active' : ''}`}
@@ -191,6 +197,105 @@ export default function AdminDashboard() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Insights Tab — Phase 6: match quality + application pipeline funnel */}
+      {activeTab === 'insights' && (
+        <div className="row g-3">
+          <div className="col-md-6">
+            <div className="card shadow-sm h-100">
+              <div className="card-body">
+                <h6 className="mb-3">Match Quality</h6>
+                {matchQuality && matchQuality.totalMatchResultsComputed > 0 ? (
+                  <>
+                    <p className="text-muted small mb-3">
+                      {matchQuality.totalMatchResultsComputed} match{matchQuality.totalMatchResultsComputed === 1 ? '' : 'es'} computed ·
+                      average score {matchQuality.averageOverallScore}%
+                      {matchQuality.averageApplicationMatchScore != null && (
+                        <> · avg. score at time of application {matchQuality.averageApplicationMatchScore}%
+                          ({matchQuality.applicationsWithScoreCount} application{matchQuality.applicationsWithScoreCount === 1 ? '' : 's'})</>
+                      )}
+                    </p>
+                    <div className="progress mb-3" style={{ height: '1.75rem' }}>
+                      {matchQuality.excellentCount > 0 && (
+                        <div className="progress-bar bg-success" style={{ width: `${matchQuality.excellentCount / matchQuality.totalMatchResultsComputed * 100}%` }}>
+                          {matchQuality.excellentCount}
+                        </div>
+                      )}
+                      {matchQuality.goodCount > 0 && (
+                        <div className="progress-bar bg-info" style={{ width: `${matchQuality.goodCount / matchQuality.totalMatchResultsComputed * 100}%` }}>
+                          {matchQuality.goodCount}
+                        </div>
+                      )}
+                      {matchQuality.fairCount > 0 && (
+                        <div className="progress-bar bg-warning" style={{ width: `${matchQuality.fairCount / matchQuality.totalMatchResultsComputed * 100}%` }}>
+                          {matchQuality.fairCount}
+                        </div>
+                      )}
+                      {matchQuality.poorCount > 0 && (
+                        <div className="progress-bar bg-danger" style={{ width: `${matchQuality.poorCount / matchQuality.totalMatchResultsComputed * 100}%` }}>
+                          {matchQuality.poorCount}
+                        </div>
+                      )}
+                    </div>
+                    <div className="d-flex flex-wrap gap-3 small">
+                      <span><span className="badge bg-success me-1">&nbsp;</span>Excellent (≥80): {matchQuality.excellentCount}</span>
+                      <span><span className="badge bg-info me-1">&nbsp;</span>Good (60-79): {matchQuality.goodCount}</span>
+                      <span><span className="badge bg-warning me-1">&nbsp;</span>Fair (40-59): {matchQuality.fairCount}</span>
+                      <span><span className="badge bg-danger me-1">&nbsp;</span>Poor (&lt;40): {matchQuality.poorCount}</span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-muted small mb-0">No match scores computed yet.</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="col-md-6">
+            <div className="card shadow-sm h-100">
+              <div className="card-body">
+                <h6 className="mb-3">Application Pipeline</h6>
+                {funnel && funnel.totalApplications > 0 ? (
+                  <>
+                    <div className="table-responsive mb-3">
+                      <table className="table table-sm align-middle mb-0">
+                        <tbody>
+                          <tr>
+                            <td>Applied</td>
+                            <td className="text-end"><span className="badge bg-primary">{funnel.appliedCount}</span></td>
+                          </tr>
+                          <tr>
+                            <td>Reviewed</td>
+                            <td className="text-end"><span className="badge bg-info">{funnel.reviewedCount}</span></td>
+                          </tr>
+                          <tr>
+                            <td>Shortlisted</td>
+                            <td className="text-end"><span className="badge bg-success">{funnel.shortlistedCount}</span></td>
+                          </tr>
+                          <tr>
+                            <td>Rejected</td>
+                            <td className="text-end"><span className="badge bg-danger">{funnel.rejectedCount}</span></td>
+                          </tr>
+                          <tr>
+                            <td>Withdrawn</td>
+                            <td className="text-end"><span className="badge bg-secondary">{funnel.withdrawnCount}</span></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="small text-muted mb-0">
+                      {funnel.totalApplications} total application{funnel.totalApplications === 1 ? '' : 's'} ·
+                      shortlist rate {funnel.shortlistRate}% · rejection rate {funnel.rejectionRate}%
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-muted small mb-0">No applications submitted yet.</p>
+                )}
+              </div>
             </div>
           </div>
         </div>

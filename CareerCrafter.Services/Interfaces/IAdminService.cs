@@ -29,5 +29,11 @@ namespace CareerCrafter.Services.Interfaces
 
         /// <summary>One-time job (Phase 5 / T40): embeds every skill-profile row that doesn't have an embedding yet.</summary>
         Task<SkillEmbeddingBackfillResultDto> BackfillSkillEmbeddingsAsync();
+
+        /// <summary>Recruiter dashboard (Phase 6 / T49): aggregate quality of computed match scores across the platform.</summary>
+        Task<MatchQualityStatsDto> GetMatchQualityStatsAsync();
+
+        /// <summary>Recruiter dashboard (Phase 6 / T50): application pipeline-funnel breakdown by status.</summary>
+        Task<ApplicationFunnelStatsDto> GetApplicationFunnelStatsAsync();
     }
 }

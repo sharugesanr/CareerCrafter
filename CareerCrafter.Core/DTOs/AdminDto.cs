@@ -79,4 +79,57 @@ namespace CareerCrafter.Core.DTOs
 
         public string Message { get; set; } = string.Empty;
     }
+
+    /// <summary>
+    /// Aggregate quality of the matching engine's output across the whole platform (Phase 6 /
+    /// T49) — how well job listings and candidates are matching, not any single pair.
+    /// </summary>
+    public class MatchQualityStatsDto
+    {
+        public int TotalMatchResultsComputed { get; set; }
+
+        public decimal AverageOverallScore { get; set; }
+
+        /// <summary>OverallScore &gt;= 80.</summary>
+        public int ExcellentCount { get; set; }
+
+        /// <summary>60 &lt;= OverallScore &lt; 80.</summary>
+        public int GoodCount { get; set; }
+
+        /// <summary>40 &lt;= OverallScore &lt; 60.</summary>
+        public int FairCount { get; set; }
+
+        /// <summary>OverallScore &lt; 40.</summary>
+        public int PoorCount { get; set; }
+
+        public int ApplicationsWithScoreCount { get; set; }
+
+        /// <summary>Null if no application has a snapshot score yet.</summary>
+        public decimal? AverageApplicationMatchScore { get; set; }
+    }
+
+    /// <summary>
+    /// Application pipeline-funnel breakdown by status (Phase 6 / T50) — how applications move
+    /// (or don't) from submission through to a decision.
+    /// </summary>
+    public class ApplicationFunnelStatsDto
+    {
+        public int TotalApplications { get; set; }
+
+        public int AppliedCount { get; set; }
+
+        public int ReviewedCount { get; set; }
+
+        public int ShortlistedCount { get; set; }
+
+        public int RejectedCount { get; set; }
+
+        public int WithdrawnCount { get; set; }
+
+        /// <summary>Percentage of all applications that reached Shortlisted.</summary>
+        public decimal ShortlistRate { get; set; }
+
+        /// <summary>Percentage of all applications that were Rejected.</summary>
+        public decimal RejectionRate { get; set; }
+    }
 }
