@@ -34,7 +34,8 @@ namespace CareerCrafter.Services.Implementations
                 Summary = profile.Summary,
                 Skills = profile.Skills,
                 FullName = profile.User.FullName,
-                Email = profile.User.Email
+                Email = profile.User.Email,
+                IsInternalEmployee = profile.IsInternalEmployee
             };
         }
 
@@ -48,6 +49,7 @@ namespace CareerCrafter.Services.Implementations
             profile.Location = dto.Location;
             profile.Summary = dto.Summary;
             profile.Skills = dto.Skills;
+            profile.IsInternalEmployee = dto.IsInternalEmployee;
 
             await _repository.UpdateProfileAsync(profile);
             await _repository.SaveChangesAsync();
@@ -60,7 +62,8 @@ namespace CareerCrafter.Services.Implementations
                 Summary = profile.Summary,
                 Skills = profile.Skills,
                 FullName = profile.User.FullName,
-                Email = profile.User.Email
+                Email = profile.User.Email,
+                IsInternalEmployee = profile.IsInternalEmployee
             };
         }
 

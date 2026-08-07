@@ -93,5 +93,14 @@ namespace CareerCrafter.API.Controllers
             var result = await _adminService.GetApplicationFunnelStatsAsync();
             return Ok(result);
         }
+
+        [HttpPost("seed-learning-resources")]
+        public async Task<IActionResult> SeedLearningResources()
+        {
+            var result = await _adminService.SeedLearningResourcesAsync();
+            _logger.LogInformation(
+                "Admin seed learning resources - Created: {ResourcesCreated}", result.ResourcesCreated);
+            return Ok(result);
+        }
     }
 }

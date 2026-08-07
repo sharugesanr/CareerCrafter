@@ -18,5 +18,8 @@ namespace CareerCrafter.Core.DTOs
         public string? Skills { get; set; }
         public string FullName { get; set; } = null!;
         public string Email { get; set; } = null!;
+
+        /// <summary>Phase 7 / T53-T54: true for existing employees, enabling the Internal Mobility view.</summary>
+        public bool? IsInternalEmployee { get; set; }
     }
 }

@@ -5,7 +5,6 @@ export default function Profile() {
   const [profile, setProfile] = useState(null)
   const [educations, setEducations] = useState([])
   const [experiences, setExperiences] = useState([])
-  const [skills, setSkills] = useState([])
   const [activeTab, setActiveTab] = useState('profile')
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({})
@@ -15,22 +14,19 @@ export default function Profile() {
   // Education form
   const [eduForm, setEduForm] = useState({ degree: '', institution: '', yearOfPassing: '' })
   const [expForm, setExpForm] = useState({ jobTitle: '', company: '', duration: '', description: '' })
-  const [skillForm, setSkillForm] = useState({ skillName: '', proficiencyLevel: '', yearsOfExperience: '' })
 
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [profileRes, eduRes, expRes, skillRes] = await Promise.all([
+        const [profileRes, eduRes, expRes] = await Promise.all([
           api.get('/jobseeker/profile'),
           api.get('/jobseeker/education'),
-          api.get('/jobseeker/experience'),
-          api.get('/skill-profile')
+          api.get('/jobseeker/experience')
         ])
         setProfile(profileRes.data)
         setForm(profileRes.data)
         setEducations(eduRes.data)
         setExperiences(expRes.data)
-        setSkills(skillRes.data)
       } catch (err) {
         console.error(err)
       } finally {
@@ -47,7 +43,8 @@ export default function Profile() {
         phoneNumber: form.phoneNumber,
         location: form.location,
         summary: form.summary,
-        skills: form.skills
+        skills: form.skills,
+        isInternalEmployee: !!form.isInternalEmployee
       })
       setProfile(res.data)
       setEditing(false)
@@ -117,32 +114,6 @@ export default function Profile() {
     }
   }
 
-  const handleAddSkill = async (e) => {
-    e.preventDefault()
-    try {
-      const res = await api.post('/skill-profile', {
-        skillName: skillForm.skillName,
-        proficiencyLevel: skillForm.proficiencyLevel || null,
-        yearsOfExperience: skillForm.yearsOfExperience === '' ? null : Number(skillForm.yearsOfExperience)
-      })
-      setSkills([...skills, res.data])
-      setSkillForm({ skillName: '', proficiencyLevel: '', yearsOfExperience: '' })
-      setMessage({ type: 'success', text: 'Skill added.' })
-    } catch (err) {
-      setMessage({ type: 'danger', text: err.response?.data?.message || 'Failed to add skill.' })
-    }
-  }
-
-  const handleDeleteSkill = async (id) => {
-    if (!window.confirm('Remove this skill?')) return
-    try {
-      await api.delete(`/skill-profile/${id}`)
-      setSkills(skills.filter(s => s.skillProfileId !== id))
-    } catch (err) {
-      setMessage({ type: 'danger', text: 'Failed to remove skill.' })
-    }
-  }
-
   if (loading) return <div className="text-center py-5"><div className="spinner-border text-primary" /></div>
 
   return (
@@ -152,7 +123,7 @@ export default function Profile() {
 
       {/* Tabs */}
       <ul className="nav nav-tabs mb-4">
-        {['profile', 'education', 'experience', 'skills'].map(tab => (
+        {['profile', 'education', 'experience'].map(tab => (
           <li key={tab} className="nav-item">
             <button className={`nav-link ${activeTab === tab ? 'active' : ''}`}
               onClick={() => setActiveTab(tab)}>
@@ -194,6 +165,14 @@ export default function Profile() {
                   onChange={e => setForm({ ...form, skills: e.target.value })}
                   placeholder="e.g. React, .NET, SQL" />
               </div>
+              <div className="mb-3 form-check">
+                <input type="checkbox" className="form-check-input" id="isInternalEmployee"
+                  checked={!!form.isInternalEmployee}
+                  onChange={e => setForm({ ...form, isInternalEmployee: e.target.checked })} />
+                <label className="form-check-label" htmlFor="isInternalEmployee">
+                  I'm an existing employee <small className="text-muted">(unlocks Internal Mobility listings)</small>
+                </label>
+              </div>
               <div className="d-flex gap-2">
                 <button type="submit" className="btn btn-primary">Save</button>
                 <button type="button" className="btn btn-secondary"
@@ -208,6 +187,7 @@ export default function Profile() {
               <p><strong>Location:</strong> {profile.location || 'Not set'}</p>
               <p><strong>Summary:</strong> {profile.summary || 'Not set'}</p>
               <p><strong>Skills:</strong> {profile.skills || 'Not set'}</p>
+              <p><strong>Internal Employee:</strong> {profile.isInternalEmployee ? 'Yes' : 'No'}</p>
             </div>
           )}
         </div>
@@ -301,65 +281,6 @@ export default function Profile() {
                   </div>
                   <button className="btn btn-outline-danger btn-sm"
                     onClick={() => handleDeleteExperience(exp.experienceId)}>Delete</button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-
-      {/* Skills Tab */}
-      {activeTab === 'skills' && (
-        <div>
-          <div className="card p-3 mb-4 shadow-sm">
-            <h6 className="mb-3">Add Skill</h6>
-            <form onSubmit={handleAddSkill}>
-              <div className="row g-2">
-                <div className="col-md-5">
-                  <input type="text" className="form-control" placeholder="Skill (e.g. React)"
-                    value={skillForm.skillName}
-                    onChange={e => setSkillForm({ ...skillForm, skillName: e.target.value })} required />
-                </div>
-                <div className="col-md-3">
-                  <input type="text" className="form-control" placeholder="Proficiency (e.g. Advanced)"
-                    value={skillForm.proficiencyLevel}
-                    onChange={e => setSkillForm({ ...skillForm, proficiencyLevel: e.target.value })} />
-                </div>
-                <div className="col-md-2">
-                  <input type="number" step="0.5" min="0" className="form-control" placeholder="Years"
-                    value={skillForm.yearsOfExperience}
-                    onChange={e => setSkillForm({ ...skillForm, yearsOfExperience: e.target.value })} />
-                </div>
-                <div className="col-md-2">
-                  <button type="submit" className="btn btn-primary w-100">Add</button>
-                </div>
-              </div>
-            </form>
-          </div>
-
-          {skills.length === 0 ? (
-            <p className="text-muted">
-              No skills yet. Add one above, or upload a resume and AI will extract your skills automatically.
-            </p>
-          ) : (
-            skills.map(skill => (
-              <div key={skill.skillProfileId} className="card mb-2 shadow-sm">
-                <div className="card-body d-flex justify-content-between align-items-center">
-                  <div>
-                    <p className="mb-0 fw-semibold">
-                      {skill.skillName}{' '}
-                      <span className={`badge ms-2 ${skill.source === 'AIExtracted' ? 'bg-info text-dark' : 'bg-secondary'}`}>
-                        {skill.source === 'AIExtracted' ? 'AI Extracted' : 'Manual'}
-                      </span>
-                    </p>
-                    <small className="text-muted">
-                      {skill.proficiencyLevel || 'Proficiency not set'}
-                      {skill.yearsOfExperience != null && ` · ${skill.yearsOfExperience} yr(s)`}
-                      {skill.category && ` · ${skill.category}`}
-                    </small>
-                  </div>
-                  <button className="btn btn-outline-danger btn-sm"
-                    onClick={() => handleDeleteSkill(skill.skillProfileId)}>Remove</button>
                 </div>
               </div>
             ))

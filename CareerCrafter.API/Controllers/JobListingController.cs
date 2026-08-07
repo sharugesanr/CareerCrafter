@@ -59,6 +59,14 @@ namespace CareerCrafter.API.Controllers
             return Ok(result);
         }
 
+        [HttpGet("internal-mobility")]
+        [Authorize(Roles = "JobSeeker")]
+        public async Task<IActionResult> GetInternalMobilityJobs()
+        {
+            var result = await _service.GetInternalMobilityJobsAsync(GetUserId());
+            return Ok(result);
+        }
+
         [HttpGet("my-listings")]
         [Authorize(Roles = "Employer")]
         public async Task<IActionResult> GetMyListings()

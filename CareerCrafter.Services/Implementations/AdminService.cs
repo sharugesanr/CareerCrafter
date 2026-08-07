@@ -20,6 +20,8 @@ namespace CareerCrafter.Services.Implementations
         private readonly IResumeParsingService _resumeParsingService;
         private readonly IJobEmbeddingService _jobEmbeddingService;
         private readonly ISkillEmbeddingService _skillEmbeddingService;
+        private readonly ISkillNormalizationService _skillNormalizationService;
+        private readonly ILearningResourceRepository _learningResourceRepo;
         private readonly ILogger<AdminService> _logger;
 
         public AdminService(
@@ -30,6 +32,8 @@ namespace CareerCrafter.Services.Implementations
             IResumeParsingService resumeParsingService,
             IJobEmbeddingService jobEmbeddingService,
             ISkillEmbeddingService skillEmbeddingService,
+            ISkillNormalizationService skillNormalizationService,
+            ILearningResourceRepository learningResourceRepo,
             ILogger<AdminService> logger)
         {
             _adminRepository = adminRepository;
@@ -39,6 +43,8 @@ namespace CareerCrafter.Services.Implementations
             _resumeParsingService = resumeParsingService;
             _jobEmbeddingService = jobEmbeddingService;
             _skillEmbeddingService = skillEmbeddingService;
+            _skillNormalizationService = skillNormalizationService;
+            _learningResourceRepo = learningResourceRepo;
             _logger = logger;
         }
 
@@ -221,6 +227,70 @@ namespace CareerCrafter.Services.Implementations
                 AverageApplicationMatchScore = applicationScores.Count > 0
                     ? Math.Round(applicationScores.Average(), 2)
                     : (decimal?)null
+            };
+        }
+
+        public async Task<LearningResourceSeedResultDto> SeedLearningResourcesAsync()
+        {
+            if (await _learningResourceRepo.AnyAsync())
+            {
+                return new LearningResourceSeedResultDto
+                {
+                    ResourcesCreated = 0,
+                    Skipped = 0,
+                    Message = "The learning resource catalog already has entries; seeding was skipped. Safe to re-run once the catalog is empty."
+                };
+            }
+
+            // Phase 7 / T56: there's no external course-provider integration yet, so the catalog
+            // starts from a curated, static set covering the skills this marketplace's job
+            // listings realistically require. Each entry is tagged to a SkillTaxonomy row via the
+            // same auto-create-if-missing normalization Phase 4 already uses for resume skills.
+            var catalog = new (string Title, string Provider, string Url, string ResourceType, string SkillName)[]
+            {
+                ("React – The Complete Guide", "Udemy", "https://www.udemy.com/course/react-the-complete-guide-incl-redux/", "Course", "React"),
+                ("JavaScript.info — The Modern JavaScript Tutorial", "javascript.info", "https://javascript.info/", "Article", "JavaScript"),
+                ("TypeScript Deep Dive", "GitBook", "https://basarat.gitbook.io/typescript/", "Article", "TypeScript"),
+                ("C# Programming Guide", "Microsoft Learn", "https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/", "Documentation", "C#"),
+                ("Build web APIs with ASP.NET Core", "Microsoft Learn", "https://learn.microsoft.com/en-us/training/modules/build-web-api-aspnet-core/", "Course", "ASP.NET Core"),
+                ("Entity Framework Core: Get Started", "Microsoft Learn", "https://learn.microsoft.com/en-us/ef/core/get-started/overview/first-app", "Documentation", "Entity Framework Core"),
+                ("SQL for Data Analysis", "Udacity", "https://www.udacity.com/course/sql-for-data-analysis--ud198", "Course", "SQL"),
+                ("Microsoft Azure Fundamentals (AZ-900)", "Microsoft Learn", "https://learn.microsoft.com/en-us/training/courses/az-900t00", "Certification", "Azure"),
+                ("Docker: Get Started", "Docker Docs", "https://docs.docker.com/get-started/", "Documentation", "Docker"),
+                ("Kubernetes Basics", "Kubernetes.io", "https://kubernetes.io/docs/tutorials/kubernetes-basics/", "Documentation", "Kubernetes"),
+                ("Python for Everybody", "Coursera", "https://www.coursera.org/specializations/python", "Course", "Python"),
+                ("Node.js Design Patterns", "O'Reilly", "https://www.oreilly.com/library/view/nodejs-design-patterns/9781839214110/", "Book", "Node.js"),
+                ("Pro Git", "git-scm.com", "https://git-scm.com/book/en/v2", "Book", "Git"),
+                ("REST API Design Best Practices", "Microsoft Learn", "https://learn.microsoft.com/en-us/azure/architecture/best-practices/api-design", "Article", "REST API Design"),
+                ("Agile Development Specialization", "Coursera", "https://www.coursera.org/specializations/agile-development", "Course", "Agile"),
+                ("Effective Communication Skills", "LinkedIn Learning", "https://www.linkedin.com/learning/topics/communication", "Course", "Communication"),
+                ("Leadership Foundations", "LinkedIn Learning", "https://www.linkedin.com/learning/topics/leadership", "Course", "Leadership"),
+                ("Data Structures and Algorithms Specialization", "Coursera", "https://www.coursera.org/specializations/data-structures-algorithms", "Course", "Data Structures")
+            };
+
+            var resources = new List<LearningResource>();
+            foreach (var entry in catalog)
+            {
+                var skillTaxonomyId = await _skillNormalizationService.NormalizeAsync(entry.SkillName);
+                resources.Add(new LearningResource
+                {
+                    Title = entry.Title,
+                    Provider = entry.Provider,
+                    Url = entry.Url,
+                    ResourceType = entry.ResourceType,
+                    SkillTaxonomyId = skillTaxonomyId,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
+
+            await _learningResourceRepo.AddRangeAsync(resources);
+            await _learningResourceRepo.SaveChangesAsync();
+
+            return new LearningResourceSeedResultDto
+            {
+                ResourcesCreated = resources.Count,
+                Skipped = 0,
+                Message = $"{resources.Count} learning resource(s) seeded across {catalog.Select(c => c.SkillName).Distinct().Count()} skill(s)."
             };
         }
 

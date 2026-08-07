@@ -35,5 +35,12 @@ namespace CareerCrafter.Services.Interfaces
 
         /// <summary>Recruiter dashboard (Phase 6 / T50): application pipeline-funnel breakdown by status.</summary>
         Task<ApplicationFunnelStatsDto> GetApplicationFunnelStatsAsync();
+
+        /// <summary>
+        /// One-time job (Phase 7 / T56): seeds a curated catalog of learning resources tagged to
+        /// common taxonomy skills, since there's no external course-provider integration yet.
+        /// Safe to re-run — skipped entirely once the catalog is non-empty.
+        /// </summary>
+        Task<LearningResourceSeedResultDto> SeedLearningResourcesAsync();
     }
 }

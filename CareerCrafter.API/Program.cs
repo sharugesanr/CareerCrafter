@@ -98,6 +98,19 @@ namespace CareerCrafter.API
                 builder.Services.AddScoped<IExplainabilityService, ExplainabilityService>();
                 builder.Services.AddScoped<IMatchResultService, MatchResultService>();
 
+                // Phase 7 — Internal Mobility, Learning Recommendations, Career Advisor. Internal
+                // Mobility (T53-T54) reuses IJobListingRepository/IMatchResultService above — no
+                // new registrations needed for it. Learning Recommendations (T55-T57) resolves a
+                // candidate's skill gap (via IMatchingService, wrapped by ISkillGapService) into
+                // catalog resources with an AI-written rationale. Career Advisor (T58-T59) is a
+                // single-session-per-candidate chat backed by ChatSession/ChatMessage.
+                builder.Services.AddScoped<ISkillGapService, SkillGapService>();
+                builder.Services.AddScoped<ILearningResourceRepository, LearningResourceRepository>();
+                builder.Services.AddScoped<ILearningRecommendationRepository, LearningRecommendationRepository>();
+                builder.Services.AddScoped<ILearningRecommendationService, LearningRecommendationService>();
+                builder.Services.AddScoped<IChatRepository, ChatRepository>();
+                builder.Services.AddScoped<ICareerAdvisorService, CareerAdvisorService>();
+
                 // File storage: "Local" (default, wwwroot/resumes, current behavior unchanged) or
                 // "AzureBlob" (set FileStorage:Provider + FileStorage:AzureBlob:ConnectionString once
                 // a Storage Account exists). ResumeService/AdminService depend only on

@@ -12,6 +12,9 @@ import MyApplications from './pages/jobseeker/MyApplications'
 import Profile from './pages/jobseeker/Profile'
 import RecommendedJobs from './pages/jobseeker/RecommendedJobs'
 import Resumes from './pages/jobseeker/Resumes'
+import InternalMobility from './pages/jobseeker/InternalMobility'
+import LearningRecommendations from './pages/jobseeker/LearningRecommendations'
+import CareerAdvisor from './pages/jobseeker/CareerAdvisor'
 
 import EmployerProfile from './pages/employer/EmployerProfile'
 import PostJob from './pages/employer/PostJob'
@@ -46,6 +49,9 @@ export default function App() {
         <Route path="/jobseeker/applications" element={<MyApplications />} />
         <Route path="/jobseeker/resumes" element={<Resumes/>} />
         <Route path="/jobseeker/profile" element={<Profile/>} />
+        <Route path="/jobseeker/internal-mobility" element={<InternalMobility/>} />
+        <Route path="/jobseeker/jobs/:jobId/learning" element={<LearningRecommendations/>} />
+        <Route path="/jobseeker/career-advisor" element={<CareerAdvisor/>} />
       </Route>
 
       {/* Employer pages — add here later */}

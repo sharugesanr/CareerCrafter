@@ -30,6 +30,12 @@ namespace CareerCrafter.Core.DTOs
 
         /// <summary>Populated only alongside MatchScore when a full explanation has been generated.</summary>
         public string? MatchExplanationSummary { get; set; }
+
+        /// <summary>
+        /// True when this listing is scoped to internal employees only (Phase 7 Internal
+        /// Mobility / T53-T54) — hidden from the public search/recommendation pool.
+        /// </summary>
+        public bool? IsInternalOnly { get; set; }
     }
 
     public class CreateJobListingDto
@@ -53,6 +59,9 @@ namespace CareerCrafter.Core.DTOs
         public string? RequiredSkills { get; set; }
 
         public DateTime? Deadline { get; set; }
+
+        /// <summary>Phase 7 / T53-T54: mark this listing visible only to internal employees via Internal Mobility.</summary>
+        public bool IsInternalOnly { get; set; }
     }
 
     public class UpdateJobListingDto
@@ -76,6 +85,9 @@ namespace CareerCrafter.Core.DTOs
         public string? RequiredSkills { get; set; }
 
         public DateTime? Deadline { get; set; }
+
+        /// <summary>Phase 7 / T53-T54: mark this listing visible only to internal employees via Internal Mobility.</summary>
+        public bool IsInternalOnly { get; set; }
     }
 
     public class JobSearchDto

@@ -92,9 +92,15 @@ export default function JobDetail() {
               </p>
             )}
             {matchExplanation.missingSkills.length > 0 && (
-              <p className="small mb-0 text-muted">
-                <strong>Missing:</strong> {matchExplanation.missingSkills.join(', ')}
-              </p>
+              <>
+                <p className="small mb-2 text-muted">
+                  <strong>Missing:</strong> {matchExplanation.missingSkills.join(', ')}
+                </p>
+                <button className="btn btn-outline-success btn-sm"
+                  onClick={() => navigate(`/jobseeker/jobs/${id}/learning`)}>
+                  View Learning Recommendations
+                </button>
+              </>
             )}
           </div>
         )}

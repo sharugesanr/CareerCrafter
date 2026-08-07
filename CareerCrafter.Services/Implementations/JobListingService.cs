@@ -55,7 +55,8 @@ namespace CareerCrafter.Services.Implementations
                 Deadline = job.Deadline,
                 IsActive = job.IsActive,
                 CompanyName = job.EmployerProfile.CompanyName,
-                Industry = job.EmployerProfile.Industry
+                Industry = job.EmployerProfile.Industry,
+                IsInternalOnly = job.IsInternalOnly
             };
         }
 
@@ -79,7 +80,8 @@ namespace CareerCrafter.Services.Implementations
                 RequiredSkills = dto.RequiredSkills,
                 PostedAt = DateTime.Now,
                 Deadline = dto.Deadline,
-                IsActive = true
+                IsActive = true,
+                IsInternalOnly = dto.IsInternalOnly
             };
 
             await _jobRepo.AddAsync(job);
@@ -125,6 +127,7 @@ namespace CareerCrafter.Services.Implementations
             job.SalaryRange = dto.SalaryRange;
             job.RequiredSkills = dto.RequiredSkills;
             job.Deadline = dto.Deadline;
+            job.IsInternalOnly = dto.IsInternalOnly;
 
             await _jobRepo.UpdateAsync(job);
             await _jobRepo.SaveChangesAsync();
@@ -261,6 +264,13 @@ namespace CareerCrafter.Services.Implementations
         public async Task<MatchExplanationDto> GetMatchExplanationAsync(int userId, int jobId)
         {
             return await _matchResultService.ExplainMatchAsync(userId, jobId);
+        }
+
+        public async Task<List<JobListingDto>> GetInternalMobilityJobsAsync(int userId)
+        {
+            // Phase 7 / T53-T54: same scoring pipeline as GetRecommendedJobsAsync, restricted to
+            // IsInternalOnly listings and gated on the caller being an internal employee.
+            return await _matchResultService.GetInternalMobilityRecommendationsAsync(userId);
         }
     }
 }

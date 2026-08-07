@@ -132,4 +132,14 @@ namespace CareerCrafter.Core.DTOs
         /// <summary>Percentage of all applications that were Rejected.</summary>
         public decimal RejectionRate { get; set; }
     }
+
+    /// <summary>Result of the one-time curated learning-resource catalog seed job (Phase 7 / T56).</summary>
+    public class LearningResourceSeedResultDto
+    {
+        public int ResourcesCreated { get; set; }
+
+        public int Skipped { get; set; }
+
+        public string Message { get; set; } = string.Empty;
+    }
 }

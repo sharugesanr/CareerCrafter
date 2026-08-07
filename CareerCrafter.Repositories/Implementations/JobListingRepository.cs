@@ -32,7 +32,15 @@ namespace CareerCrafter.Repositories.Implementations
         {
             return await _context.JobListings
                 .Include(j => j.EmployerProfile)
-                .Where(j => j.IsActive == true)
+                .Where(j => j.IsActive == true && j.IsInternalOnly != true)
+                .ToListAsync();
+        }
+
+        public async Task<List<JobListing>> GetAllActiveInternalOnlyAsync()
+        {
+            return await _context.JobListings
+                .Include(j => j.EmployerProfile)
+                .Where(j => j.IsActive == true && j.IsInternalOnly == true)
                 .ToListAsync();
         }
 

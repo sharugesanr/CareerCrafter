@@ -20,7 +20,8 @@ export default function EditJob() {
         jobType: res.data.jobType || '',
         salaryRange: res.data.salaryRange || '',
         requiredSkills: res.data.requiredSkills || '',
-        deadline: res.data.deadline ? res.data.deadline.split('T')[0] : ''
+        deadline: res.data.deadline ? res.data.deadline.split('T')[0] : '',
+        isInternalOnly: !!res.data.isInternalOnly
       }))
       .catch(err => console.error(err))
       .finally(() => setLoading(false))
@@ -34,7 +35,8 @@ export default function EditJob() {
   }
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
+    setForm({ ...form, [e.target.name]: value })
     setErrors({ ...errors, [e.target.name]: '' })
   }
 
@@ -115,6 +117,13 @@ export default function EditJob() {
             <label className="form-label">Required Skills</label>
             <input type="text" name="requiredSkills" className="form-control"
               value={form.requiredSkills} onChange={handleChange} />
+          </div>
+          <div className="mb-3 form-check">
+            <input type="checkbox" name="isInternalOnly" className="form-check-input" id="isInternalOnly"
+              checked={!!form.isInternalOnly} onChange={handleChange} />
+            <label className="form-check-label" htmlFor="isInternalOnly">
+              Internal Mobility only <small className="text-muted">(visible only to existing employees)</small>
+            </label>
           </div>
           <div className="d-flex gap-2">
             <button type="submit" className="btn btn-primary" disabled={saving}>

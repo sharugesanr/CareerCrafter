@@ -21,5 +21,8 @@ namespace CareerCrafter.Services.Interfaces
 
         /// <summary>Full match explanation for one job (Phase 5 / T44-T46) — score breakdown plus a human-readable rationale.</summary>
         Task<MatchExplanationDto> GetMatchExplanationAsync(int userId, int jobId);
+
+        /// <summary>Scored, internal-only listings for Internal Mobility (Phase 7 / T53-T54) — restricted to internal employees.</summary>
+        Task<List<JobListingDto>> GetInternalMobilityJobsAsync(int userId);
     }
 }

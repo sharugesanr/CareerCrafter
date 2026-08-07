@@ -6,7 +6,7 @@ export default function PostJob() {
   const navigate = useNavigate()
   const [form, setForm] = useState({
     title: '', description: '', location: '', jobType: '',
-    salaryRange: '', requiredSkills: '', deadline: ''
+    salaryRange: '', requiredSkills: '', deadline: '', isInternalOnly: false
   })
   const [errors, setErrors] = useState({})
   const [serverError, setServerError] = useState('')
@@ -20,7 +20,8 @@ export default function PostJob() {
   }
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+    const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
+    setForm({ ...form, [e.target.name]: value })
     setErrors({ ...errors, [e.target.name]: '' })
     setServerError('')
   }
@@ -105,6 +106,13 @@ export default function PostJob() {
             <input type="text" name="requiredSkills" className="form-control"
               value={form.requiredSkills} onChange={handleChange}
               placeholder="e.g. React, .NET, SQL Server" />
+          </div>
+          <div className="mb-3 form-check">
+            <input type="checkbox" name="isInternalOnly" className="form-check-input" id="isInternalOnly"
+              checked={form.isInternalOnly} onChange={handleChange} />
+            <label className="form-check-label" htmlFor="isInternalOnly">
+              Internal Mobility only <small className="text-muted">(visible only to existing employees)</small>
+            </label>
           </div>
           <div className="d-flex gap-2">
             <button type="submit" className="btn btn-primary" disabled={loading}>

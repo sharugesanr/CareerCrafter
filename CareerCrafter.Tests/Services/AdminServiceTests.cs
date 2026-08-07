@@ -27,6 +27,8 @@ namespace CareerCrafter.Tests.Services
         private Mock<ILogger<AdminService>> _loggerMock;
         private Mock<IJobEmbeddingService> _jobEmbeddingServiceMock = null!;
         private Mock<ISkillEmbeddingService> _skillEmbeddingServiceMock = null!;
+        private Mock<ISkillNormalizationService> _skillNormalizationServiceMock = null!;
+        private Mock<ILearningResourceRepository> _learningResourceRepoMock = null!;
 
         [SetUp]
         public void SetUp()
@@ -40,6 +42,8 @@ namespace CareerCrafter.Tests.Services
             _loggerMock = new Mock<ILogger<AdminService>>();
             _jobEmbeddingServiceMock = new Mock<IJobEmbeddingService>();
             _skillEmbeddingServiceMock = new Mock<ISkillEmbeddingService>();
+            _skillNormalizationServiceMock = new Mock<ISkillNormalizationService>();
+            _learningResourceRepoMock = new Mock<ILearningResourceRepository>();
 
             _adminService = new AdminService(
     _adminRepoMock.Object,
@@ -49,6 +53,8 @@ namespace CareerCrafter.Tests.Services
     _resumeParsingServiceMock.Object,
     _jobEmbeddingServiceMock.Object,
     _skillEmbeddingServiceMock.Object,
+    _skillNormalizationServiceMock.Object,
+    _learningResourceRepoMock.Object,
     _loggerMock.Object);
         }
 

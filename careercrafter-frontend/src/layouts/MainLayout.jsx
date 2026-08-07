@@ -37,6 +37,12 @@ export default function MainLayout() {
                   <NavLink className={({ isActive }) => `nav-link ${isActive ? 'active fw-bold text-white' : ''}`} to="/jobseeker/resumes">Resumes</NavLink>
                 </li>
                 <li className="nav-item">
+                  <NavLink className={({ isActive }) => `nav-link ${isActive ? 'active fw-bold text-white' : ''}`} to="/jobseeker/internal-mobility">Internal Mobility</NavLink>
+                </li>
+                <li className="nav-item">
+                  <NavLink className={({ isActive }) => `nav-link ${isActive ? 'active fw-bold text-white' : ''}`} to="/jobseeker/career-advisor">Career Advisor</NavLink>
+                </li>
+                <li className="nav-item">
                   <NavLink className={({ isActive }) => `nav-link ${isActive ? 'active fw-bold text-white' : ''}`} to="/jobseeker/profile">Profile</NavLink>
                 </li>
               </>

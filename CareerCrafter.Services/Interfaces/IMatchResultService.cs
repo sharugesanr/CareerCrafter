@@ -23,6 +23,12 @@ namespace CareerCrafter.Services.Interfaces
         /// <summary>Quantitative-only scored/sorted recommendation list — replaces the old substring scorer (T41-T43).</summary>
         Task<List<JobListingDto>> GetRecommendedJobsWithScoresAsync(int userId, int topN = 10, CancellationToken cancellationToken = default);
 
+        /// <summary>
+        /// Same scoring as the general recommendation pool, but restricted to IsInternalOnly
+        /// listings and callers who are flagged as internal employees (Phase 7 / T53-T54).
+        /// </summary>
+        Task<List<JobListingDto>> GetInternalMobilityRecommendationsAsync(int userId, int topN = 10, CancellationToken cancellationToken = default);
+
         /// <summary>Full explanation for one job (LLM-backed, with a deterministic fallback) — backs the T46 explain-a-match endpoint.</summary>
         Task<MatchExplanationDto> ExplainMatchAsync(int userId, int jobId, CancellationToken cancellationToken = default);
     }

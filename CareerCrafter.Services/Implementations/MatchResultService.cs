@@ -72,6 +72,31 @@ namespace CareerCrafter.Services.Implementations
                 throw new NotFoundException("Job seeker profile not found.");
 
             var jobs = await _jobRepo.GetAllActiveAsync();
+            return await ScoreAndRankAsync(profile, jobs, topN);
+        }
+
+        public async Task<List<JobListingDto>> GetInternalMobilityRecommendationsAsync(int userId, int topN = 10, CancellationToken cancellationToken = default)
+        {
+            var profile = await _jobSeekerRepo.GetProfileByUserIdAsync(userId);
+            if (profile == null)
+                throw new NotFoundException("Job seeker profile not found.");
+
+            // Phase 7 / T53: Internal Mobility is scoped to existing employees only — a regular
+            // external candidate must never see internal-only listings through this endpoint.
+            if (profile.IsInternalEmployee != true)
+                throw new UnauthorizedException("Internal Mobility is only available to internal employees.");
+
+            var jobs = await _jobRepo.GetAllActiveInternalOnlyAsync();
+            return await ScoreAndRankAsync(profile, jobs, topN);
+        }
+
+        /// <summary>
+        /// Shared scoring/ranking behind both the general recommendation pool and the Internal
+        /// Mobility pool (Phase 7 / T53) — the two differ only in which listings are eligible,
+        /// never in how they're scored or in the no-skills-yet fallback behavior.
+        /// </summary>
+        private async Task<List<JobListingDto>> ScoreAndRankAsync(JobSeekerProfile profile, List<JobListing> jobs, int topN)
+        {
             if (jobs.Count == 0)
                 return new List<JobListingDto>();
 
@@ -176,7 +201,8 @@ namespace CareerCrafter.Services.Implementations
                 IsActive = job.IsActive,
                 CompanyName = job.EmployerProfile.CompanyName,
                 Industry = job.EmployerProfile.Industry,
-                MatchScore = breakdown?.OverallScore
+                MatchScore = breakdown?.OverallScore,
+                IsInternalOnly = job.IsInternalOnly
             };
         }
     }
