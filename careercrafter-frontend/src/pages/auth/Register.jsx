@@ -9,7 +9,7 @@ export default function Register() {
   const { login } = useAuth()
 
   const [form, setForm] = useState({
-    fullName: '', email: '', password: '', confirmPassword: '', role: 'JobSeeker', companyName: ''
+    fullName: '', email: '', password: '', confirmPassword: ''
   })
   const [errors, setErrors] = useState({})
   const [serverError, setServerError] = useState('')
@@ -36,7 +36,6 @@ export default function Register() {
     else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).+$/.test(form.password))
       errs.password = 'Must include uppercase, lowercase, number and special character.'
     if (form.password !== form.confirmPassword) errs.confirmPassword = 'Passwords do not match.'
-    if (form.role === 'Employer' && !form.companyName.trim()) errs.companyName = 'Company name is required.'
     return errs
   }
 
@@ -53,17 +52,14 @@ export default function Register() {
 
     setLoading(true)
     try {
-      const res=await api.post('/auth/register', {
+      const res = await api.post('/auth/register', {
         fullName: form.fullName,
         email: form.email,
-        password: form.password,
-        role: form.role,
-        companyName: form.role === 'Employer' ? form.companyName : null
+        password: form.password
       })
-    
+
       login(res.data)
-      if (res.data.role === 'JobSeeker') navigate('/jobseeker/jobs')
-      else if (res.data.role === 'Employer') navigate('/employer/listings')
+      navigate('/jobseeker/jobs')
     } catch (err) {
       setServerError(err.response?.data?.message || 'Registration failed. Please try again.')
     } finally {
@@ -149,31 +145,15 @@ export default function Register() {
           </div>
           {errors.confirmPassword && <div className="text-danger small mt-1">{errors.confirmPassword}</div>}
         </div>
-        <div className="mb-3">
-          <label className="form-label">Register as</label>
-          <select name="role" className="form-select" value={form.role} onChange={handleChange}>
-            <option value="JobSeeker">Job Seeker</option>
-            <option value="Employer">Employer</option>
-          </select>
-        </div>
-        {form.role === 'Employer' && (
-          <div className="mb-3">
-            <label className="form-label">Company Name</label>
-            <input
-              type="text" name="companyName"
-              className={`form-control ${errors.companyName ? 'is-invalid' : ''}`}
-              placeholder="Enter your company name"
-              value={form.companyName} onChange={handleChange}
-            />
-            {errors.companyName && <div className="invalid-feedback">{errors.companyName}</div>}
-          </div>
-        )}
         <button type="submit" className="btn btn-primary w-100" disabled={loading}>
           {loading ? 'Registering...' : 'Register'}
         </button>
       </form>
       <p className="text-center mt-3 mb-0">
         Already have an account? <Link to="/login">Login</Link>
+      </p>
+      <p className="text-center mt-2 mb-0">
+        Registering on behalf of a company? <Link to="/register-organization">Register your organization</Link>
       </p>
     </>
   )

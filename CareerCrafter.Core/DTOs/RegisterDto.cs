@@ -7,6 +7,12 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CareerCrafter.Core.DTOs
 {
+    /// <summary>
+    /// Public self-registration is Job-Seeker-only as of the Enterprise Architecture Refactor —
+    /// there is no more "Role"/"CompanyName" choice here. Employers are created exclusively by
+    /// an Organization Admin (see the future Organization Admin management endpoints); companies
+    /// themselves register via <see cref="RegisterOrganizationDto"/> / POST auth/register-organization.
+    /// </summary>
     public class RegisterDto
     {
         [Required(ErrorMessage = "Full name is required.")]
@@ -23,10 +29,5 @@ namespace CareerCrafter.Core.DTOs
     @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).+$",
     ErrorMessage = "Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character.")]
         public string Password { get; set; } = null!;
-
-
-        [Required(ErrorMessage = "Role is required.")]
-        public string Role { get; set; } = null!;
-        public string? CompanyName { get; set; }
     }
 }

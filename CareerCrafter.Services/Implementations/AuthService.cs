@@ -39,12 +39,12 @@ namespace CareerCrafter.Services.Implementations
 
         public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto)
         {
+            // Public self-registration is Job-Seeker-only as of the Enterprise Architecture
+            // Refactor — there is no "Role" choice anymore. Employers are created exclusively by
+            // an Organization Admin; organizations register via RegisterOrganizationAsync below.
             var existingUser = await _authRepository.GetUserByEmailAsync(dto.Email);
             if (existingUser != null)
                 throw new DuplicateException("Email already registered.");
-
-            if (dto.Role != "JobSeeker" && dto.Role != "Employer")
-                throw new ValidationException("Invalid role. Must be JobSeeker or Employer.");
 
             var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
@@ -53,7 +53,7 @@ namespace CareerCrafter.Services.Implementations
                 FullName = dto.FullName,
                 Email = dto.Email,
                 PasswordHash = passwordHash,
-                Role = dto.Role,
+                Role = "JobSeeker",
                 CreatedAt = DateTime.Now
             };
 
@@ -63,21 +63,10 @@ namespace CareerCrafter.Services.Implementations
             // AddUserAsync no longer saves immediately. EF Core's change tracker resolves the
             // foreign key correctly from the User/Profile relationship once SaveChangesAsync
             // below commits both rows together in a single insert.
-            if (dto.Role == "Employer")
+            await _authRepository.AddJobSeekerProfileAsync(new JobSeekerProfile
             {
-                await _authRepository.AddEmployerProfileAsync(new EmployerProfile
-                {
-                    User = user,
-                    CompanyName = dto.CompanyName ?? "Not Specified"
-                });
-            }
-            else
-            {
-                await _authRepository.AddJobSeekerProfileAsync(new JobSeekerProfile
-                {
-                    User = user
-                });
-            }
+                User = user
+            });
 
             // Single SaveChanges: User + profile commit together, so registration is atomic.
             await _authRepository.SaveChangesAsync();
@@ -86,7 +75,7 @@ namespace CareerCrafter.Services.Implementations
                 await _emailService.SendEmailAsync(
                     user.Email,
                     "Welcome to CareerCrafter!",
-                    $"Hi {user.FullName},\n\nYour CareerCrafter account has been created successfully as a {user.Role}.\n\nStart exploring opportunities today!\n\n- CareerCrafter Team");
+                    $"Hi {user.FullName},\n\nYour CareerCrafter account has been created successfully.\n\nStart exploring opportunities today!\n\n- CareerCrafter Team");
 
                 await _notificationService.CreateNotificationAsync(user.UserId, "Welcome to CareerCrafter! Your account has been created successfully.");
             }
@@ -106,6 +95,91 @@ namespace CareerCrafter.Services.Implementations
             };
         }
 
+        public async Task<AuthResponseDto> RegisterOrganizationAsync(RegisterOrganizationDto dto)
+        {
+            // This is the ONLY way a company joins the platform — there is no public Employer
+            // registration. The submitter becomes this Organization's Organization Admin
+            // immediately, but every organization-scoped capability (creating Employers, posting
+            // jobs, managing employees, analytics, Internal Mobility) stays gated behind
+            // Organization.VerificationStatus == "Approved" until a Platform Admin reviews it.
+            var existingUser = await _authRepository.GetUserByEmailAsync(dto.AdminEmail);
+            if (existingUser != null)
+                throw new DuplicateException("Email already registered.");
+
+            var existingOrganization = await _authRepository.GetOrganizationByOfficialEmailAsync(dto.OfficialEmail);
+            if (existingOrganization != null)
+                throw new DuplicateException("An organization with this official email is already registered.");
+
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.AdminPassword);
+
+            var user = new User
+            {
+                FullName = dto.AdminFullName,
+                Email = dto.AdminEmail,
+                PasswordHash = passwordHash,
+                Role = "OrganizationAdmin",
+                CreatedAt = DateTime.Now
+            };
+            await _authRepository.AddUserAsync(user);
+
+            var organization = new Organization
+            {
+                Name = dto.OrganizationName,
+                Website = dto.Website,
+                OfficialEmail = dto.OfficialEmail,
+                Description = dto.Description,
+                VerificationStatus = "Pending",
+                CreatedAt = DateTime.Now,
+                UpdatedAt = DateTime.Now
+            };
+            await _authRepository.AddOrganizationAsync(organization);
+
+            // Navigation properties again (not the still-zero UserId/OrganizationId) — resolved
+            // by EF Core's change tracker when every row above commits together below.
+            await _authRepository.AddOrganizationAdminProfileAsync(new OrganizationAdminProfile
+            {
+                User = user,
+                Organization = organization,
+                CreatedAt = DateTime.Now
+            });
+
+            // Single SaveChanges: User + Organization + OrganizationAdminProfile commit together,
+            // so an organization registration can never be left half-created.
+            await _authRepository.SaveChangesAsync();
+
+            try
+            {
+                await _emailService.SendEmailAsync(
+                    user.Email,
+                    "CareerCrafter — Organization Registration Received",
+                    $"Hi {user.FullName},\n\nThank you for registering {organization.Name} on CareerCrafter.\n\n" +
+                    "Your organization is now awaiting verification by a Platform Admin. Once approved, " +
+                    "you'll be able to create Employer accounts, post jobs, and manage your organization.\n\n" +
+                    "- CareerCrafter Team");
+
+                await _notificationService.CreateNotificationAsync(
+                    user.UserId,
+                    $"Your organization '{organization.Name}' has been submitted and is awaiting Platform Admin verification.");
+            }
+            catch (Exception)
+            {
+                // Email/notification failure should not break registration
+            }
+
+            var token = GenerateJwtToken(user, organization.OrganizationId);
+
+            return new AuthResponseDto
+            {
+                Token = token,
+                FullName = user.FullName,
+                Email = user.Email,
+                Role = user.Role,
+                UserId = user.UserId,
+                OrganizationId = organization.OrganizationId,
+                OrganizationVerificationStatus = organization.VerificationStatus
+            };
+        }
+
         public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
         {
             var user = await _authRepository.GetUserByEmailAsync(dto.Email);
@@ -118,7 +192,18 @@ namespace CareerCrafter.Services.Implementations
             if (!isValidPassword)
                 throw new ValidationException("Invalid email or password.");
 
-            var token = GenerateJwtToken(user);
+            // Employers and Organization Admins carry an OrganizationId — resolved here so it can
+            // be embedded as a JWT claim (see GenerateJwtToken) and surfaced on the login response,
+            // which is what lets the frontend route an unapproved organization straight to the
+            // pending-verification page without a second round-trip.
+            Organization? organization = user.Role switch
+            {
+                "Employer" => await _authRepository.GetOrganizationForEmployerAsync(user.UserId),
+                "OrganizationAdmin" => await _authRepository.GetOrganizationForOrganizationAdminAsync(user.UserId),
+                _ => null
+            };
+
+            var token = GenerateJwtToken(user, organization?.OrganizationId);
 
             return new AuthResponseDto
             {
@@ -126,7 +211,9 @@ namespace CareerCrafter.Services.Implementations
                 FullName = user.FullName,
                 Email = user.Email,
                 Role = user.Role,
-                UserId = user.UserId
+                UserId = user.UserId,
+                OrganizationId = organization?.OrganizationId,
+                OrganizationVerificationStatus = organization?.VerificationStatus
             };
         }
 
@@ -192,7 +279,13 @@ CareerCrafter Team");
             await _authRepository.SaveChangesAsync();
         }
 
-        private string GenerateJwtToken(User user)
+        /// <summary>
+        /// <paramref name="organizationId"/> is only passed for Employer/OrganizationAdmin
+        /// callers (see LoginAsync/RegisterOrganizationAsync) — it becomes a custom "OrganizationId"
+        /// claim so controllers can read the caller's organization straight off the token (see
+        /// CareerCrafter.API.Extensions.ClaimsPrincipalExtensions) instead of re-querying it.
+        /// </summary>
+        private string GenerateJwtToken(User user, int? organizationId = null)
         {
             var jwtSettings = _configuration.GetSection("JwtSettings");
             var secretKey = jwtSettings["SecretKey"]!;
@@ -203,13 +296,18 @@ CareerCrafter Team");
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-            var claims = new[]
+            var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
                 new Claim(ClaimTypes.Email, user.Email),
                 new Claim(ClaimTypes.Role, user.Role),
                 new Claim(ClaimTypes.Name, user.FullName)
             };
+
+            if (organizationId.HasValue)
+            {
+                claims.Add(new Claim("OrganizationId", organizationId.Value.ToString()));
+            }
 
             var token = new JwtSecurityToken(
                 issuer: issuer,

@@ -19,6 +19,17 @@ namespace CareerCrafter.Repositories.Interfaces
         Task UpdateUserAsync(User user);
         Task InvalidatePreviousOtpsAsync(int userId);
 
+        // Enterprise Architecture Refactor, Phase 2 — Organization registration + org-context lookups.
+        Task<Organization?> GetOrganizationByOfficialEmailAsync(string officialEmail);
+        Task AddOrganizationAsync(Organization organization);
+        Task AddOrganizationAdminProfileAsync(OrganizationAdminProfile profile);
+
+        /// <summary>Resolves an Employer's Organization for JWT/OrganizationId-context purposes at login.</summary>
+        Task<Organization?> GetOrganizationForEmployerAsync(int userId);
+
+        /// <summary>Resolves an Organization Admin's Organization for JWT/OrganizationId-context purposes at login.</summary>
+        Task<Organization?> GetOrganizationForOrganizationAdminAsync(int userId);
+
         Task SaveChangesAsync();
     }
 }

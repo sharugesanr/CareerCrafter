@@ -60,7 +60,7 @@ export default function MainLayout() {
                 </li>
               </>
             )}
-            {role === 'Admin' && (
+            {role === 'PlatformAdmin' && (
               <li className="nav-item">
                 <NavLink className={({ isActive }) => `nav-link ${isActive ? 'active fw-bold text-white' : ''}`} to="/admin/dashboard">Dashboard</NavLink>
               </li>

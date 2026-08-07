@@ -40,7 +40,8 @@ export default function Login() {
 
       if (res.data.role === 'JobSeeker') navigate('/jobseeker/jobs')
       else if (res.data.role === 'Employer') navigate('/employer/listings')
-      else if (res.data.role === 'Admin') navigate('/admin/dashboard')
+      else if (res.data.role === 'PlatformAdmin') navigate('/admin/dashboard')
+      else if (res.data.role === 'OrganizationAdmin') navigate('/organization/pending')
     } catch (err) {
       setServerError(err.response?.data?.message || 'Login failed. Please try again.')
     } finally {

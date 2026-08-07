@@ -28,7 +28,24 @@ namespace CareerCrafter.API.Controllers
                 return BadRequest(ModelState);
 
             var result = await _authService.RegisterAsync(dto);
-            _logger.LogInformation("User {Email} registered successfully as {Role}", dto.Email, dto.Role);
+            _logger.LogInformation("User {Email} registered successfully as JobSeeker", dto.Email);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// The only way a company joins the platform — there is no public Employer registration.
+        /// The submitter becomes the Organization Admin once a Platform Admin approves it.
+        /// </summary>
+        [HttpPost("register-organization")]
+        public async Task<IActionResult> RegisterOrganization([FromBody] RegisterOrganizationDto dto)
+        {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var result = await _authService.RegisterOrganizationAsync(dto);
+            _logger.LogInformation(
+                "Organization {OrganizationName} registration received (official email {OfficialEmail}), admin {AdminEmail}",
+                dto.OrganizationName, dto.OfficialEmail, dto.AdminEmail);
             return Ok(result);
         }
 

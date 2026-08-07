@@ -1,11 +1,11 @@
 using Asp.Versioning;
+using CareerCrafter.API.Extensions;
 using CareerCrafter.Core.DTOs;
 using CareerCrafter.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using System.Security.Claims;
 
 namespace CareerCrafter.API.Controllers
 {
@@ -24,21 +24,18 @@ namespace CareerCrafter.API.Controllers
             _logger = logger;
         }
 
-        private int GetUserId() =>
-            int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
         [HttpGet("profile")]
         public async Task<IActionResult> GetProfile()
         {
-            var result = await _service.GetProfileAsync(GetUserId());
+            var result = await _service.GetProfileAsync(User.GetUserId());
             return Ok(result);
         }
 
         [HttpPut("profile")]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateEmployerProfileDto dto)
         {
-            var result = await _service.UpdateProfileAsync(GetUserId(), dto);
-            _logger.LogInformation("User {UserId} updated employer profile successfully", GetUserId());
+            var result = await _service.UpdateProfileAsync(User.GetUserId(), dto);
+            _logger.LogInformation("User {UserId} updated employer profile successfully", User.GetUserId());
             return Ok(result);
         }
     }

@@ -9,7 +9,7 @@ namespace CareerCrafter.API.Controllers
     [ApiController]
     [ApiVersion("1.0")]
     [Route("api/v{version:apiVersion}/[controller]")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "PlatformAdmin")]
     public class AdminController : ControllerBase
     {
         private readonly IAdminService _adminService;

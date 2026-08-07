@@ -79,6 +79,43 @@ namespace CareerCrafter.Repositories.Implementations
             }
         }
 
+        public async Task<Organization?> GetOrganizationByOfficialEmailAsync(string officialEmail)
+        {
+            return await _context.Organizations
+                .FirstOrDefaultAsync(o => o.OfficialEmail == officialEmail);
+        }
+
+        public Task AddOrganizationAsync(Organization organization)
+        {
+            // Same atomic-registration pattern as AddUserAsync: no immediate SaveChangesAsync —
+            // AuthService.RegisterOrganizationAsync commits the User + Organization +
+            // OrganizationAdminProfile together in one SaveChangesAsync() call.
+            _context.Organizations.Add(organization);
+            return Task.CompletedTask;
+        }
+
+        public Task AddOrganizationAdminProfileAsync(OrganizationAdminProfile profile)
+        {
+            _context.OrganizationAdminProfiles.Add(profile);
+            return Task.CompletedTask;
+        }
+
+        public async Task<Organization?> GetOrganizationForEmployerAsync(int userId)
+        {
+            var profile = await _context.EmployerProfiles
+                .Include(e => e.Organization)
+                .FirstOrDefaultAsync(e => e.UserId == userId);
+            return profile?.Organization;
+        }
+
+        public async Task<Organization?> GetOrganizationForOrganizationAdminAsync(int userId)
+        {
+            var profile = await _context.OrganizationAdminProfiles
+                .Include(p => p.Organization)
+                .FirstOrDefaultAsync(p => p.UserId == userId);
+            return profile?.Organization;
+        }
+
         public async Task SaveChangesAsync()
         {
             await _context.SaveChangesAsync();
