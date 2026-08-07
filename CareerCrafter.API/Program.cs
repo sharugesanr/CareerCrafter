@@ -71,6 +71,14 @@ namespace CareerCrafter.API
                 builder.Services.AddScoped<IAdminRepository, AdminRepository>();
                 builder.Services.AddScoped<IAdminService, AdminService>();
 
+                // Enterprise Architecture Refactor, Phase 3 — Organization & Platform Admin
+                // backend: list/inspect every organization and drive its verify/reject/suspend/
+                // reactivate workflow. Reuses INotificationService/IEmailService (already
+                // registered above) for the non-blocking Organization Admin notifications each
+                // action sends.
+                builder.Services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+                builder.Services.AddScoped<IOrganizationService, OrganizationService>();
+
                 // Phase 3 — AI Infrastructure: Groq chat completion client (Polly retry +
                 // circuit breaker), provider-agnostic embeddings client (HuggingFace today, via
                 // EmbeddingProviderFactory), prompt template registry, response cache. No

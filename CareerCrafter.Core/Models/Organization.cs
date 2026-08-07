@@ -36,7 +36,10 @@ namespace CareerCrafter.Core.Models
         public string VerificationStatus { get; set; } = "Pending";
 
         /// <summary>
-        /// Populated by the Platform Admin when <see cref="VerificationStatus"/> is set to "Rejected".
+        /// Reason for the most recent Rejected or Suspended decision (Enterprise Architecture
+        /// Refactor, Phase 3: <c>OrganizationService.RejectAsync</c>/<c>SuspendAsync</c> both
+        /// populate this from their respective request DTOs). Cleared back to null whenever the
+        /// organization becomes Approved again (via ApproveAsync or ReactivateAsync).
         /// </summary>
         public string? RejectionReason { get; set; }
 
