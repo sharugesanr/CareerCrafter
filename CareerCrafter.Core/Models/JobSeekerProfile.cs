@@ -19,8 +19,12 @@ namespace CareerCrafter.Core.Models
         public string? Skills { get; set; }
 
         /// <summary>
-        /// True for candidates who are existing employees, so Internal Mobility
-        /// (Phase 7) can scope matching to internal-only listings. Defaults to false.
+        /// DEPRECATED as of the Enterprise Architecture Refactor. Internal-employee status is no
+        /// longer a boolean — it is the relationship expressed by <see cref="EmployeeOrganization"/>
+        /// (which organization, which employer hired them, approval status). This column is kept
+        /// only so existing call sites keep compiling during the phased migration; it will be
+        /// removed once every reader/writer has moved onto <see cref="EmployeeOrganizations"/>.
+        /// Do not read/write this for any new code.
         /// </summary>
         public bool? IsInternalEmployee { get; set; }
 
@@ -37,6 +41,13 @@ namespace CareerCrafter.Core.Models
         public virtual ICollection<MatchResult> MatchResults { get; set; } = new List<MatchResult>();
 
         public virtual ICollection<LearningRecommendation> LearningRecommendations { get; set; } = new List<LearningRecommendation>();
+
+        /// <summary>
+        /// This candidate's internal-employee membership history/requests. At most one row may
+        /// have Status = "Approved" at any time (enforced by a filtered unique index) — that row,
+        /// if present, is this candidate's current organization.
+        /// </summary>
+        public virtual ICollection<EmployeeOrganization> EmployeeOrganizations { get; set; } = new List<EmployeeOrganization>();
 
         public virtual User User { get; set; } = null!;
     }

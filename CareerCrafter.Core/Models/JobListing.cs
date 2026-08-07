@@ -10,6 +10,13 @@ namespace CareerCrafter.Core.Models
 
         public int EmployerProfileId { get; set; }
 
+        /// <summary>
+        /// The Organization this listing belongs to — denormalized from EmployerProfile.OrganizationId
+        /// so Internal Mobility and analytics queries can filter/scope by organization without an
+        /// extra join. Kept in sync with the owning EmployerProfile's OrganizationId by the service layer.
+        /// </summary>
+        public int OrganizationId { get; set; }
+
         public string Title { get; set; } = null!;
 
         public string Description { get; set; } = null!;
@@ -29,8 +36,12 @@ namespace CareerCrafter.Core.Models
         public bool? IsActive { get; set; }
 
         /// <summary>
-        /// True when this listing should only be visible/searchable to existing
-        /// employees (Internal Mobility, Phase 7). Defaults to false — public by default.
+        /// True when this listing should only be visible/searchable to existing employees of
+        /// THIS listing's Organization. Defaults to false — public by default. As of the
+        /// Enterprise Architecture Refactor, visibility must be computed against approved
+        /// <see cref="EmployeeOrganization"/> rows scoped to <see cref="OrganizationId"/> — the
+        /// query-side rewiring away from the old JobSeekerProfile.IsInternalEmployee boolean
+        /// check happens in the AI/Matching phase of that refactor.
         /// </summary>
         public bool? IsInternalOnly { get; set; }
 
@@ -47,5 +58,7 @@ namespace CareerCrafter.Core.Models
         public virtual ICollection<MatchResult> MatchResults { get; set; } = new List<MatchResult>();
 
         public virtual EmployerProfile EmployerProfile { get; set; } = null!;
+
+        public virtual Organization Organization { get; set; } = null!;
     }
 }

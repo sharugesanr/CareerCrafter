@@ -30,6 +30,12 @@ namespace CareerCrafter.Data
         public DbSet<LearningResource> LearningResources { get; set; }
         public DbSet<LearningRecommendation> LearningRecommendations { get; set; }
 
+        // Enterprise Architecture Refactor, Phase 1 — Organization hierarchy
+        // (Platform Admin -> Organization -> Organization Admin -> Employer -> Job Seeker -> Internal Employee)
+        public DbSet<Organization> Organizations { get; set; }
+        public DbSet<OrganizationAdminProfile> OrganizationAdminProfiles { get; set; }
+        public DbSet<EmployeeOrganization> EmployeeOrganizations { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // User
@@ -49,6 +55,9 @@ namespace CareerCrafter.Data
             {
                 entity.HasKey(e => e.EmployerProfileId);
                 entity.HasIndex(e => e.UserId).IsUnique();
+                entity.Property(e => e.Department).HasMaxLength(100);
+                entity.Property(e => e.Designation).HasMaxLength(100);
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue("Active");
                 entity.Property(e => e.CompanyName).IsRequired().HasMaxLength(150);
                 entity.Property(e => e.Industry).HasMaxLength(100);
                 entity.Property(e => e.Website).HasMaxLength(200);
@@ -58,6 +67,14 @@ namespace CareerCrafter.Data
                       .WithOne(u => u.EmployerProfile)
                       .HasForeignKey<EmployerProfile>(e => e.UserId)
                       .OnDelete(DeleteBehavior.Cascade);
+                // NoAction (not Cascade): Organization also cascades directly to JobListing and to
+                // EmployeeOrganization; leaving this hop as NoAction avoids SQL Server's "multiple
+                // cascade paths" error and — deliberately — means deleting an Organization never
+                // silently deletes its Employers.
+                entity.HasOne(e => e.Organization)
+                      .WithMany(o => o.EmployerProfiles)
+                      .HasForeignKey(e => e.OrganizationId)
+                      .OnDelete(DeleteBehavior.NoAction);
             });
 
             // JobSeekerProfile
@@ -133,6 +150,10 @@ namespace CareerCrafter.Data
                       .WithMany(p => p.JobListings)
                       .HasForeignKey(e => e.EmployerProfileId)
                       .OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(e => e.Organization)
+                      .WithMany(o => o.JobListings)
+                      .HasForeignKey(e => e.OrganizationId)
+                      .OnDelete(DeleteBehavior.NoAction);
             });
 
             // Application
@@ -297,6 +318,76 @@ namespace CareerCrafter.Data
                 entity.HasOne(e => e.LearningResource)
                       .WithMany(r => r.Recommendations)
                       .HasForeignKey(e => e.LearningResourceId)
+                      .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // Organization
+            modelBuilder.Entity<Organization>(entity =>
+            {
+                entity.HasKey(e => e.OrganizationId);
+                entity.HasIndex(e => e.OfficialEmail).IsUnique();
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.Website).HasMaxLength(200);
+                entity.Property(e => e.OfficialEmail).IsRequired().HasMaxLength(150);
+                entity.Property(e => e.LogoUrl).HasMaxLength(500);
+                entity.Property(e => e.Description).HasMaxLength(1000);
+                entity.Property(e => e.VerificationStatus).IsRequired().HasMaxLength(20).HasDefaultValue("Pending");
+                entity.Property(e => e.RejectionReason).HasMaxLength(500);
+                entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETDATE()");
+            });
+
+            // OrganizationAdminProfile
+            modelBuilder.Entity<OrganizationAdminProfile>(entity =>
+            {
+                entity.HasKey(e => e.OrganizationAdminProfileId);
+                entity.HasIndex(e => e.UserId).IsUnique();
+                entity.HasIndex(e => e.OrganizationId).IsUnique();
+                entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETDATE()");
+                entity.HasOne(e => e.User)
+                      .WithOne(u => u.OrganizationAdminProfile)
+                      .HasForeignKey<OrganizationAdminProfile>(e => e.UserId)
+                      .OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(e => e.Organization)
+                      .WithOne(o => o.OrganizationAdminProfile)
+                      .HasForeignKey<OrganizationAdminProfile>(e => e.OrganizationId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            // EmployeeOrganization
+            modelBuilder.Entity<EmployeeOrganization>(entity =>
+            {
+                entity.HasKey(e => e.EmployeeOrganizationId);
+                entity.Property(e => e.Department).HasMaxLength(100);
+                entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue("Pending");
+                entity.Property(e => e.EmployeeCode).HasMaxLength(50);
+                entity.Property(e => e.Notes).HasMaxLength(1000);
+                entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETDATE()");
+
+                // A Job Seeker belongs to at most ONE organization at a time: enforced at the
+                // database level via a filtered unique index that applies only to Approved rows,
+                // so history (Pending/Rejected requests across different organizations) can still
+                // accumulate freely.
+                entity.HasIndex(e => e.JobSeekerProfileId)
+                      .IsUnique()
+                      .HasFilter("[Status] = 'Approved'")
+                      .HasDatabaseName("IX_EmployeeOrganizations_JobSeekerProfileId_ApprovedOnly");
+
+                entity.HasOne(e => e.JobSeekerProfile)
+                      .WithMany(p => p.EmployeeOrganizations)
+                      .HasForeignKey(e => e.JobSeekerProfileId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(e => e.Organization)
+                      .WithMany(o => o.EmployeeOrganizations)
+                      .HasForeignKey(e => e.OrganizationId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                // NoAction: EmployerProfile is already reachable from User via a Cascade path, and
+                // JobSeekerProfile is also reachable from User via its own Cascade path above — both
+                // converging on this same table would trip SQL Server's "multiple cascade paths" rule.
+                entity.HasOne(e => e.EmployerProfile)
+                      .WithMany(p => p.EmployeeOrganizations)
+                      .HasForeignKey(e => e.EmployerProfileId)
                       .OnDelete(DeleteBehavior.NoAction);
             });
         }

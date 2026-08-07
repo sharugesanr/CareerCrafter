@@ -166,6 +166,66 @@ namespace CareerCrafter.Data.Migrations
                     b.ToTable("Educations");
                 });
 
+            modelBuilder.Entity("CareerCrafter.Core.Models.EmployeeOrganization", b =>
+                {
+                    b.Property<int>("EmployeeOrganizationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EmployeeOrganizationId"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EmployeeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("EmployerProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("JobSeekerProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("JoinedDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("EmployeeOrganizationId");
+
+                    b.HasIndex("EmployerProfileId");
+
+                    b.HasIndex("JobSeekerProfileId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EmployeeOrganizations_JobSeekerProfileId_ApprovedOnly")
+                        .HasFilter("[Status] = 'Approved'");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("EmployeeOrganizations");
+                });
+
             modelBuilder.Entity("CareerCrafter.Core.Models.EmployerProfile", b =>
                 {
                     b.Property<int>("EmployerProfileId")
@@ -179,9 +239,17 @@ namespace CareerCrafter.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("Department")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Designation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Industry")
                         .HasMaxLength(100)
@@ -191,6 +259,15 @@ namespace CareerCrafter.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Active");
+
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
@@ -199,6 +276,8 @@ namespace CareerCrafter.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("EmployerProfileId");
+
+                    b.HasIndex("OrganizationId");
 
                     b.HasIndex("UserId")
                         .IsUnique();
@@ -285,6 +364,9 @@ namespace CareerCrafter.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("PostedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -306,6 +388,8 @@ namespace CareerCrafter.Data.Migrations
                     b.HasKey("JobId");
 
                     b.HasIndex("EmployerProfileId");
+
+                    b.HasIndex("OrganizationId");
 
                     b.ToTable("JobListings");
                 });
@@ -498,6 +582,95 @@ namespace CareerCrafter.Data.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("CareerCrafter.Core.Models.Organization", b =>
+                {
+                    b.Property<int>("OrganizationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OrganizationId"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("LogoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("OfficialEmail")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VerificationStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Website")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("OrganizationId");
+
+                    b.HasIndex("OfficialEmail")
+                        .IsUnique();
+
+                    b.ToTable("Organizations");
+                });
+
+            modelBuilder.Entity("CareerCrafter.Core.Models.OrganizationAdminProfile", b =>
+                {
+                    b.Property<int>("OrganizationAdminProfileId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("OrganizationAdminProfileId"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("OrganizationAdminProfileId");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("OrganizationAdminProfiles");
                 });
 
             modelBuilder.Entity("CareerCrafter.Core.Models.PasswordResetOtp", b =>
@@ -772,13 +945,48 @@ namespace CareerCrafter.Data.Migrations
                     b.Navigation("JobSeekerProfile");
                 });
 
+            modelBuilder.Entity("CareerCrafter.Core.Models.EmployeeOrganization", b =>
+                {
+                    b.HasOne("CareerCrafter.Core.Models.EmployerProfile", "EmployerProfile")
+                        .WithMany("EmployeeOrganizations")
+                        .HasForeignKey("EmployerProfileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("CareerCrafter.Core.Models.JobSeekerProfile", "JobSeekerProfile")
+                        .WithMany("EmployeeOrganizations")
+                        .HasForeignKey("JobSeekerProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CareerCrafter.Core.Models.Organization", "Organization")
+                        .WithMany("EmployeeOrganizations")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EmployerProfile");
+
+                    b.Navigation("JobSeekerProfile");
+
+                    b.Navigation("Organization");
+                });
+
             modelBuilder.Entity("CareerCrafter.Core.Models.EmployerProfile", b =>
                 {
+                    b.HasOne("CareerCrafter.Core.Models.Organization", "Organization")
+                        .WithMany("EmployerProfiles")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("CareerCrafter.Core.Models.User", "User")
                         .WithOne("EmployerProfile")
                         .HasForeignKey("CareerCrafter.Core.Models.EmployerProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Organization");
 
                     b.Navigation("User");
                 });
@@ -802,7 +1010,15 @@ namespace CareerCrafter.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("CareerCrafter.Core.Models.Organization", "Organization")
+                        .WithMany("JobListings")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.Navigation("EmployerProfile");
+
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("CareerCrafter.Core.Models.JobSeekerProfile", b =>
@@ -875,6 +1091,25 @@ namespace CareerCrafter.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("CareerCrafter.Core.Models.OrganizationAdminProfile", b =>
+                {
+                    b.HasOne("CareerCrafter.Core.Models.Organization", "Organization")
+                        .WithOne("OrganizationAdminProfile")
+                        .HasForeignKey("CareerCrafter.Core.Models.OrganizationAdminProfile", "OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CareerCrafter.Core.Models.User", "User")
+                        .WithOne("OrganizationAdminProfile")
+                        .HasForeignKey("CareerCrafter.Core.Models.OrganizationAdminProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("CareerCrafter.Core.Models.PasswordResetOtp", b =>
                 {
                     b.HasOne("CareerCrafter.Core.Models.User", "User")
@@ -922,6 +1157,8 @@ namespace CareerCrafter.Data.Migrations
 
             modelBuilder.Entity("CareerCrafter.Core.Models.EmployerProfile", b =>
                 {
+                    b.Navigation("EmployeeOrganizations");
+
                     b.Navigation("JobListings");
                 });
 
@@ -938,6 +1175,8 @@ namespace CareerCrafter.Data.Migrations
 
                     b.Navigation("Educations");
 
+                    b.Navigation("EmployeeOrganizations");
+
                     b.Navigation("Experiences");
 
                     b.Navigation("LearningRecommendations");
@@ -952,6 +1191,17 @@ namespace CareerCrafter.Data.Migrations
             modelBuilder.Entity("CareerCrafter.Core.Models.LearningResource", b =>
                 {
                     b.Navigation("Recommendations");
+                });
+
+            modelBuilder.Entity("CareerCrafter.Core.Models.Organization", b =>
+                {
+                    b.Navigation("EmployeeOrganizations");
+
+                    b.Navigation("EmployerProfiles");
+
+                    b.Navigation("JobListings");
+
+                    b.Navigation("OrganizationAdminProfile");
                 });
 
             modelBuilder.Entity("CareerCrafter.Core.Models.Resume", b =>
@@ -975,6 +1225,8 @@ namespace CareerCrafter.Data.Migrations
                     b.Navigation("JobSeekerProfile");
 
                     b.Navigation("Notifications");
+
+                    b.Navigation("OrganizationAdminProfile");
 
                     b.Navigation("PasswordResetOtps");
                 });
