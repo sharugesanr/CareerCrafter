@@ -27,6 +27,7 @@ namespace CareerCrafter.Repositories.Implementations
                     .Include(a => a.JobSeekerProfile)
                     .ThenInclude(p => p.User)
                     .Include(a => a.Resume)
+                    .Include(a => a.MatchResult)
                     .FirstOrDefaultAsync(a => a.ApplicationId == applicationId);
         }
 
@@ -42,6 +43,7 @@ namespace CareerCrafter.Repositories.Implementations
                 .Include(a => a.Job)
                     .ThenInclude(j => j.EmployerProfile)
                 .Include(a => a.Resume)
+                .Include(a => a.MatchResult)
                 .Where(a => a.JobSeekerProfileId == jobSeekerProfileId)
                 .OrderByDescending(a => a.AppliedAt)
                 .ToListAsync();
@@ -53,6 +55,7 @@ namespace CareerCrafter.Repositories.Implementations
                 .Include(a => a.JobSeekerProfile)
                     .ThenInclude(p => p.User)
                 .Include(a => a.Resume)
+                .Include(a => a.MatchResult)
                 .Where(a => a.JobId == jobId)
                 .OrderByDescending(a => a.AppliedAt)
                 .ToListAsync();

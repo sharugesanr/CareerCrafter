@@ -84,8 +84,19 @@ namespace CareerCrafter.API
                 builder.Services.AddScoped<ISkillProfileRepository, SkillProfileRepository>();
                 builder.Services.AddScoped<IResumeTextExtractorService, ResumeTextExtractorService>();
                 builder.Services.AddScoped<ISkillNormalizationService, SkillNormalizationService>();
+                builder.Services.AddScoped<ISkillEmbeddingService, SkillEmbeddingService>();
                 builder.Services.AddScoped<ISkillProfileService, SkillProfileService>();
                 builder.Services.AddScoped<IResumeParsingService, ResumeParsingService>();
+
+                // Phase 5 — Matching + Explainability: embedding generation for listings/skills,
+                // quantitative match scoring (semantic + keyword + location blend), LLM-backed
+                // explanations with a deterministic fallback, and the orchestration/persistence
+                // layer everything else (recommendations, apply-time scoring, explain-a-match) calls into.
+                builder.Services.AddScoped<IMatchResultRepository, MatchResultRepository>();
+                builder.Services.AddScoped<IJobEmbeddingService, JobEmbeddingService>();
+                builder.Services.AddScoped<IMatchingService, MatchingService>();
+                builder.Services.AddScoped<IExplainabilityService, ExplainabilityService>();
+                builder.Services.AddScoped<IMatchResultService, MatchResultService>();
 
                 // File storage: "Local" (default, wwwroot/resumes, current behavior unchanged) or
                 // "AzureBlob" (set FileStorage:Provider + FileStorage:AzureBlob:ConnectionString once

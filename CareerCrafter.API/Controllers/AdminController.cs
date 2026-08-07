@@ -59,5 +59,25 @@ namespace CareerCrafter.API.Controllers
                 result.Processed, result.Skipped, result.Failed);
             return Ok(result);
         }
+
+        [HttpPost("backfill-job-embeddings")]
+        public async Task<IActionResult> BackfillJobEmbeddings()
+        {
+            var result = await _adminService.BackfillJobEmbeddingsAsync();
+            _logger.LogInformation(
+                "Admin backfill job embeddings - Processed: {Processed}, Skipped: {Skipped}, Failed: {Failed}",
+                result.Processed, result.Skipped, result.Failed);
+            return Ok(result);
+        }
+
+        [HttpPost("backfill-skill-embeddings")]
+        public async Task<IActionResult> BackfillSkillEmbeddings()
+        {
+            var result = await _adminService.BackfillSkillEmbeddingsAsync();
+            _logger.LogInformation(
+                "Admin backfill skill embeddings - Processed: {Processed}, Skipped: {Skipped}, Failed: {Failed}",
+                result.Processed, result.Skipped, result.Failed);
+            return Ok(result);
+        }
     }
 }

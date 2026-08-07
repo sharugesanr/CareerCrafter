@@ -3,6 +3,8 @@ using CareerCrafter.Core.Exceptions;
 using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Implementations;
+using CareerCrafter.Services.Interfaces;
+using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
 using System;
@@ -20,6 +22,10 @@ namespace CareerCrafter.Tests.Services
         private Mock<IEmployerRepository> _employerRepoMock = null!;
         private JobListingService _service = null!;
         private Mock<IJobSeekerRepository> _jobSeekerRepoMock = null!;
+        private Mock<IJobEmbeddingService> _jobEmbeddingServiceMock = null!;
+        private Mock<IMatchResultRepository> _matchResultRepoMock = null!;
+        private Mock<IMatchResultService> _matchResultServiceMock = null!;
+        private Mock<ILogger<JobListingService>> _loggerMock = null!;
 
         [SetUp]
         public void SetUp()
@@ -27,7 +33,18 @@ namespace CareerCrafter.Tests.Services
             _jobRepoMock = new Mock<IJobListingRepository>();
             _employerRepoMock = new Mock<IEmployerRepository>();
             _jobSeekerRepoMock = new Mock<IJobSeekerRepository>();
-            _service = new JobListingService(_jobRepoMock.Object,_employerRepoMock.Object,_jobSeekerRepoMock.Object);
+            _jobEmbeddingServiceMock = new Mock<IJobEmbeddingService>();
+            _matchResultRepoMock = new Mock<IMatchResultRepository>();
+            _matchResultServiceMock = new Mock<IMatchResultService>();
+            _loggerMock = new Mock<ILogger<JobListingService>>();
+            _service = new JobListingService(
+    _jobRepoMock.Object,
+    _employerRepoMock.Object,
+    _jobSeekerRepoMock.Object,
+    _jobEmbeddingServiceMock.Object,
+    _matchResultRepoMock.Object,
+    _matchResultServiceMock.Object,
+    _loggerMock.Object);
         }
 
         private static EmployerProfile CreateEmployer(int profileId = 1, int userId = 1)

@@ -3,6 +3,7 @@ using CareerCrafter.Core.Exceptions;
 using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Interfaces;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,6 +20,8 @@ namespace CareerCrafter.Services.Implementations
         private readonly IEmployerRepository _employerRepo;
         private readonly IEmailService _emailService;
         private readonly INotificationService _notificationService;
+        private readonly IMatchResultService _matchResultService;
+        private readonly ILogger<ApplicationService> _logger;
 
         public ApplicationService(
             IApplicationRepository applicationRepo,
@@ -26,7 +29,9 @@ namespace CareerCrafter.Services.Implementations
             IJobListingRepository jobListingRepo,
             IEmployerRepository employerRepo,
             IEmailService emailService,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IMatchResultService matchResultService,
+            ILogger<ApplicationService> logger)
         {
             _applicationRepo = applicationRepo;
             _jobSeekerRepo = jobSeekerRepo;
@@ -34,6 +39,8 @@ namespace CareerCrafter.Services.Implementations
             _employerRepo = employerRepo;
             _emailService = emailService;
             _notificationService = notificationService;
+            _matchResultService = matchResultService;
+            _logger = logger;
         }
         private static ApplicationDto MapToApplicationDto(Application application)
         {
@@ -46,7 +53,9 @@ namespace CareerCrafter.Services.Implementations
                 Status = application.Status,
                 AppliedAt = application.AppliedAt,
                 CoverNote = application.CoverNote,
-                ResumeId = application.ResumeId
+                ResumeId = application.ResumeId,
+                MatchScore = application.MatchScore,
+                MatchExplanationSummary = application.MatchResult?.ExplanationSummary
             };
         }
 
@@ -61,8 +70,9 @@ namespace CareerCrafter.Services.Implementations
                 AppliedAt = application.AppliedAt,
                 CoverNote = application.CoverNote,
                 ResumeId = application.ResumeId,
-                ResumeFileName = application.Resume.FileName
-
+                ResumeFileName = application.Resume.FileName,
+                MatchScore = application.MatchScore,
+                MatchExplanationSummary = application.MatchResult?.ExplanationSummary
             };
         }
 
@@ -105,6 +115,24 @@ namespace CareerCrafter.Services.Implementations
 
             await _applicationRepo.AddAsync(application);
             await _applicationRepo.SaveChangesAsync();
+
+            // Phase 5 / T45: snapshot a match score against this application at submission
+            // time. Non-blocking on failure — the application itself is already submitted
+            // successfully; a missing score just means MatchScore stays null until the
+            // candidate/employer next views a scored list or explanation.
+            try
+            {
+                var matchResult = await _matchResultService.ComputeAndPersistScoreAsync(job, jobSeekerProfile);
+                application.MatchScore = matchResult.OverallScore;
+                application.MatchResultId = matchResult.MatchResultId;
+
+                await _applicationRepo.UpdateAsync(application);
+                await _applicationRepo.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Match score computation failed for Application {ApplicationId}.", application.ApplicationId);
+            }
 
             var saved = await _applicationRepo.GetByIdAsync(application.ApplicationId);
             return MapToApplicationDto(saved!);

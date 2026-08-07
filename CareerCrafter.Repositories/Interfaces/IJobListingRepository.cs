@@ -12,6 +12,10 @@ namespace CareerCrafter.Repositories.Interfaces
     {
         Task<JobListing?> GetByIdAsync(int jobId);
         Task<List<JobListing>> GetAllActiveAsync();
+
+        /// <summary>Every listing regardless of IsActive, used by the Phase 5 / T39 embedding backfill job.</summary>
+        Task<List<JobListing>> GetAllAsync();
+
         Task<List<JobListing>> GetByEmployerProfileIdAsync(int employerProfileId);
         Task AddAsync(JobListing job);
         Task UpdateAsync(JobListing job);

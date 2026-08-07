@@ -19,5 +19,7 @@ namespace CareerCrafter.Services.Interfaces
         Task<List<JobListingDto>> GetMyListingsAsync(int userId);
         Task ReactivateJobAsync(int userId, int jobId);
 
+        /// <summary>Full match explanation for one job (Phase 5 / T44-T46) — score breakdown plus a human-readable rationale.</summary>
+        Task<MatchExplanationDto> GetMatchExplanationAsync(int userId, int jobId);
     }
 }

@@ -52,10 +52,16 @@ export default function MyApplications() {
                 <span className={`badge bg-${statusColors[app.status] || 'secondary'}`}>
                   {app.status}
                 </span>
+                {app.matchScore != null && (
+                  <span className="badge bg-success ms-2">{Math.round(app.matchScore)}% match</span>
+                )}
                 <p className="text-muted small mt-2 mb-0">
                   Applied: {new Date(app.appliedAt).toLocaleDateString()}
                 </p>
                 {app.coverNote && <p className="small mt-1 mb-0">Note: {app.coverNote}</p>}
+                {app.matchExplanationSummary && (
+                  <p className="small mt-1 mb-0 fst-italic">{app.matchExplanationSummary}</p>
+                )}
               </div>
               {app.status === 'Applied' && (
                 <button className="btn btn-outline-danger btn-sm"

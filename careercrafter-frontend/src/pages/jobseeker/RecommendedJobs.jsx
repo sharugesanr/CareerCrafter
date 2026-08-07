@@ -31,6 +31,9 @@ export default function RecommendedJobs() {
               <div>
                 <h5 className="mb-1">{job.title}</h5>
                 <p className="text-muted mb-1">{job.companyName} — {job.location}</p>
+                {job.matchScore != null && (
+                  <span className="badge bg-success me-2">{Math.round(job.matchScore)}% match</span>
+                )}
                 <span className="badge bg-secondary me-2">{job.jobType}</span>
                 <span className="badge bg-light text-dark border">{job.salaryRange}</span>
               </div>

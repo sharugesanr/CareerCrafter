@@ -55,4 +55,28 @@ namespace CareerCrafter.Core.DTOs
 
         public string Message { get; set; } = string.Empty;
     }
+
+    /// <summary>Result of the one-time job-listing embedding backfill job (Phase 5 / T39).</summary>
+    public class JobEmbeddingBackfillResultDto
+    {
+        public int Processed { get; set; }
+
+        public int Skipped { get; set; }
+
+        public int Failed { get; set; }
+
+        public string Message { get; set; } = string.Empty;
+    }
+
+    /// <summary>Result of the one-time skill-profile embedding backfill job (Phase 5 / T40).</summary>
+    public class SkillEmbeddingBackfillResultDto
+    {
+        public int Processed { get; set; }
+
+        public int Skipped { get; set; }
+
+        public int Failed { get; set; }
+
+        public string Message { get; set; } = string.Empty;
+    }
 }

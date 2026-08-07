@@ -17,17 +17,20 @@ namespace CareerCrafter.Services.Implementations
         private readonly ISkillProfileRepository _skillProfileRepo;
         private readonly IJobSeekerRepository _jobSeekerRepo;
         private readonly ISkillNormalizationService _normalizationService;
+        private readonly ISkillEmbeddingService _skillEmbeddingService;
         private readonly ILogger<SkillProfileService> _logger;
 
         public SkillProfileService(
             ISkillProfileRepository skillProfileRepo,
             IJobSeekerRepository jobSeekerRepo,
             ISkillNormalizationService normalizationService,
+            ISkillEmbeddingService skillEmbeddingService,
             ILogger<SkillProfileService> logger)
         {
             _skillProfileRepo = skillProfileRepo;
             _jobSeekerRepo = jobSeekerRepo;
             _normalizationService = normalizationService;
+            _skillEmbeddingService = skillEmbeddingService;
             _logger = logger;
         }
 
@@ -86,6 +89,18 @@ namespace CareerCrafter.Services.Implementations
 
             await _skillProfileRepo.AddAsync(skillProfile);
             await _skillProfileRepo.SaveChangesAsync();
+
+            // Phase 5 / T40: embed the new skill for semantic matching. Non-blocking on failure
+            // — the skill itself is already saved; a missing embedding just means this one skill
+            // is excluded from semantic similarity until a later successful embed/backfill.
+            try
+            {
+                await _skillEmbeddingService.GenerateAndStoreEmbeddingAsync(skillProfile, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Embedding generation failed for SkillProfile {SkillProfileId}.", skillProfile.SkillProfileId);
+            }
 
             var saved = await _skillProfileRepo.GetByIdAsync(skillProfile.SkillProfileId);
             return MapToDto(saved!);
@@ -168,6 +183,21 @@ namespace CareerCrafter.Services.Implementations
             }
 
             await _skillProfileRepo.SaveChangesAsync();
+
+            // Phase 5 / T40: embed each newly-written AI-extracted skill for semantic matching.
+            // Per-row try/catch so one embedding failure doesn't skip the rest of the resume's
+            // skills — the resume upload itself already succeeded regardless of this step.
+            foreach (var row in newRows)
+            {
+                try
+                {
+                    await _skillEmbeddingService.GenerateAndStoreEmbeddingAsync(row, cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Embedding generation failed for AI-extracted SkillProfile {SkillProfileId}.", row.SkillProfileId);
+                }
+            }
 
             _logger.LogInformation("Replaced AI-extracted skills for JobSeekerProfile {JobSeekerProfileId}: {Count} skill(s) written.",
                 jobSeekerProfileId, newRows.Count);

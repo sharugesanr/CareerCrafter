@@ -4,6 +4,7 @@ using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Implementations;
 using CareerCrafter.Services.Interfaces;
+using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
 
@@ -18,7 +19,8 @@ namespace CareerCrafter.Tests.Services
         private Mock<IEmployerRepository> _employerRepoMock = null!;
         private Mock<IEmailService> _emailServiceMock = null!;
         private Mock<INotificationService> _notificationServiceMock = null!;
-
+        private Mock<IMatchResultService> _matchResultServiceMock = null!;
+        private Mock<ILogger<ApplicationService>> _loggerMock = null!;
         private ApplicationService _service = null!;
 
         [SetUp]
@@ -30,6 +32,9 @@ namespace CareerCrafter.Tests.Services
             _employerRepoMock = new Mock<IEmployerRepository>();
             _emailServiceMock = new Mock<IEmailService>();
             _notificationServiceMock = new Mock<INotificationService>();
+            _matchResultServiceMock = new Mock<IMatchResultService>();
+            _loggerMock = new Mock<ILogger<ApplicationService>>();
+
 
             _emailServiceMock
                 .Setup(x => x.SendEmailAsync(
@@ -45,12 +50,14 @@ namespace CareerCrafter.Tests.Services
                 .Returns(Task.CompletedTask);
 
             _service = new ApplicationService(
-                _applicationRepoMock.Object,
-                _jobSeekerRepoMock.Object,
-                _jobListingRepoMock.Object,
-                _employerRepoMock.Object,
-                _emailServiceMock.Object,
-                _notificationServiceMock.Object);
+    _applicationRepoMock.Object,
+    _jobSeekerRepoMock.Object,
+    _jobListingRepoMock.Object,
+    _employerRepoMock.Object,
+    _emailServiceMock.Object,
+    _notificationServiceMock.Object,
+    _matchResultServiceMock.Object,
+    _loggerMock.Object);
         }
 
         private static JobSeekerProfile CreateJobSeekerProfile(

@@ -23,5 +23,11 @@ namespace CareerCrafter.Services.Interfaces
         /// before this phase existed. Safe to re-run; already-parsed candidates are skipped.
         /// </summary>
         Task<SkillProfileBackfillResultDto> BackfillResumeSkillProfilesAsync();
+
+        /// <summary>One-time job (Phase 5 / T39): embeds every job listing that doesn't have an embedding yet.</summary>
+        Task<JobEmbeddingBackfillResultDto> BackfillJobEmbeddingsAsync();
+
+        /// <summary>One-time job (Phase 5 / T40): embeds every skill-profile row that doesn't have an embedding yet.</summary>
+        Task<SkillEmbeddingBackfillResultDto> BackfillSkillEmbeddingsAsync();
     }
 }

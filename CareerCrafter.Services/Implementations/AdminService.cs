@@ -18,6 +18,8 @@ namespace CareerCrafter.Services.Implementations
         private readonly IResumeRepository _resumeRepo;
         private readonly ISkillProfileRepository _skillProfileRepo;
         private readonly IResumeParsingService _resumeParsingService;
+        private readonly IJobEmbeddingService _jobEmbeddingService;
+        private readonly ISkillEmbeddingService _skillEmbeddingService;
         private readonly ILogger<AdminService> _logger;
 
         public AdminService(
@@ -26,6 +28,8 @@ namespace CareerCrafter.Services.Implementations
             IResumeRepository resumeRepo,
             ISkillProfileRepository skillProfileRepo,
             IResumeParsingService resumeParsingService,
+            IJobEmbeddingService jobEmbeddingService,
+            ISkillEmbeddingService skillEmbeddingService,
             ILogger<AdminService> logger)
         {
             _adminRepository = adminRepository;
@@ -33,6 +37,8 @@ namespace CareerCrafter.Services.Implementations
             _resumeRepo = resumeRepo;
             _skillProfileRepo = skillProfileRepo;
             _resumeParsingService = resumeParsingService;
+            _jobEmbeddingService = jobEmbeddingService;
+            _skillEmbeddingService = skillEmbeddingService;
             _logger = logger;
         }
 
@@ -180,6 +186,16 @@ namespace CareerCrafter.Services.Implementations
                 Failed = failed,
                 Message = $"{processed} resume(s) parsed, {skipped} skipped (already had AI-extracted skills or file missing), {failed} failed."
             };
+        }
+
+        public async Task<JobEmbeddingBackfillResultDto> BackfillJobEmbeddingsAsync()
+        {
+            return await _jobEmbeddingService.BackfillAllAsync();
+        }
+
+        public async Task<SkillEmbeddingBackfillResultDto> BackfillSkillEmbeddingsAsync()
+        {
+            return await _skillEmbeddingService.BackfillAllAsync();
         }
     }
 }

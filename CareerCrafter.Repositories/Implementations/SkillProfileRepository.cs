@@ -27,6 +27,13 @@ namespace CareerCrafter.Repositories.Implementations
                 .ToListAsync();
         }
 
+        public async Task<List<SkillProfile>> GetAllAsync()
+        {
+            return await _context.SkillProfiles
+                .Include(sp => sp.SkillTaxonomy)
+                .ToListAsync();
+        }
+
         public async Task<List<SkillProfile>> GetByJobSeekerProfileIdAndSourceAsync(int jobSeekerProfileId, string source)
         {
             return await _context.SkillProfiles

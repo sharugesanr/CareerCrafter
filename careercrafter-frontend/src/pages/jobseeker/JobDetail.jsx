@@ -12,6 +12,8 @@ export default function JobDetail() {
   const [loading, setLoading] = useState(true)
   const [applying, setApplying] = useState(false)
   const [message, setMessage] = useState(null)
+  const [matchExplanation, setMatchExplanation] = useState(null)
+  const [matchLoading, setMatchLoading] = useState(true)
 
   useEffect(() => {
     const fetchData = async () => {
@@ -29,6 +31,13 @@ export default function JobDetail() {
       }
     }
     fetchData()
+
+    // Match explanation is fetched separately — a Groq call, so it's slower than the job
+    // details above and shouldn't block showing the rest of the page.
+    api.get(`/jobs/${id}/match-explanation`)
+      .then(res => setMatchExplanation(res.data))
+      .catch(err => console.error('Failed to load match explanation', err))
+      .finally(() => setMatchLoading(false))
   }, [id])
 
   const handleApply = async () => {
@@ -67,6 +76,28 @@ export default function JobDetail() {
         <h6>Required Skills</h6>
         <p>{job.requiredSkills || 'Not specified'}</p>
         {job.deadline && <p className="text-muted small">Deadline: {new Date(job.deadline).toLocaleDateString()}</p>}
+
+        {matchLoading ? (
+          <div className="text-muted small">Computing your match score...</div>
+        ) : matchExplanation && (
+          <div className="card p-3 mt-3 shadow-sm">
+            <div className="d-flex align-items-center mb-2">
+              <h6 className="mb-0 me-2">Why this match</h6>
+              <span className="badge bg-success">{Math.round(matchExplanation.overallScore)}% match</span>
+            </div>
+            <p className="mb-2">{matchExplanation.explanationSummary}</p>
+            {matchExplanation.matchedSkills.length > 0 && (
+              <p className="small mb-1">
+                <strong>Matched:</strong> {matchExplanation.matchedSkills.join(', ')}
+              </p>
+            )}
+            {matchExplanation.missingSkills.length > 0 && (
+              <p className="small mb-0 text-muted">
+                <strong>Missing:</strong> {matchExplanation.missingSkills.join(', ')}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="col-md-4">

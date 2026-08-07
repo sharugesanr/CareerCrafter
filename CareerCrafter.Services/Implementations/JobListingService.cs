@@ -3,6 +3,7 @@ using CareerCrafter.Core.Exceptions;
 using CareerCrafter.Core.Models;
 using CareerCrafter.Repositories.Interfaces;
 using CareerCrafter.Services.Interfaces;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,12 +17,27 @@ namespace CareerCrafter.Services.Implementations
         private readonly IJobListingRepository _jobRepo;
         private readonly IEmployerRepository _employerRepo;
         private readonly IJobSeekerRepository _jobSeekerRepo;
+        private readonly IJobEmbeddingService _jobEmbeddingService;
+        private readonly IMatchResultRepository _matchResultRepo;
+        private readonly IMatchResultService _matchResultService;
+        private readonly ILogger<JobListingService> _logger;
 
-        public JobListingService(IJobListingRepository jobRepo, IEmployerRepository employerRepo, IJobSeekerRepository jobSeekerRepo)
+        public JobListingService(
+            IJobListingRepository jobRepo,
+            IEmployerRepository employerRepo,
+            IJobSeekerRepository jobSeekerRepo,
+            IJobEmbeddingService jobEmbeddingService,
+            IMatchResultRepository matchResultRepo,
+            IMatchResultService matchResultService,
+            ILogger<JobListingService> logger)
         {
             _jobRepo = jobRepo;
             _employerRepo = employerRepo;
             _jobSeekerRepo = jobSeekerRepo;
+            _jobEmbeddingService = jobEmbeddingService;
+            _matchResultRepo = matchResultRepo;
+            _matchResultService = matchResultService;
+            _logger = logger;
         }
 
         private static JobListingDto MapToDto(JobListing job)
@@ -69,6 +85,19 @@ namespace CareerCrafter.Services.Implementations
             await _jobRepo.AddAsync(job);
             await _jobRepo.SaveChangesAsync();
 
+            // Phase 5 / T39/T47: embed the new listing immediately so it's eligible for
+            // semantic matching right away. Non-blocking on failure — the listing itself is
+            // already saved; a missing embedding just means this job falls back to
+            // keyword/location scoring only, until a later successful embed/backfill.
+            try
+            {
+                await _jobEmbeddingService.GenerateAndStoreEmbeddingAsync(job);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Embedding generation failed for new job listing {JobId}.", job.JobId);
+            }
+
             var saved = await _jobRepo.GetByIdAsync(job.JobId);
             return MapToDto(saved!);
         }
@@ -100,6 +129,21 @@ namespace CareerCrafter.Services.Implementations
             await _jobRepo.UpdateAsync(job);
             await _jobRepo.SaveChangesAsync();
 
+            // Phase 5 / T47: the listing's text changed, so its embedding and every previously
+            // computed MatchResult for it are stale — regenerate the embedding and invalidate
+            // stored matches so they recompute fresh the next time they're needed.
+            try
+            {
+                await _jobEmbeddingService.GenerateAndStoreEmbeddingAsync(job);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Embedding regeneration failed for updated job listing {JobId}.", job.JobId);
+            }
+
+            await _matchResultRepo.DeleteByJobIdAsync(job.JobId);
+            await _matchResultRepo.SaveChangesAsync();
+
             return MapToDto(job);
         }
 
@@ -120,6 +164,11 @@ namespace CareerCrafter.Services.Implementations
 
             await _jobRepo.UpdateAsync(job);
             await _jobRepo.SaveChangesAsync();
+
+            // Phase 5 / T47: an inactive listing shouldn't keep a stale match score/explanation
+            // around — it'll recompute if the listing is ever reactivated.
+            await _matchResultRepo.DeleteByJobIdAsync(job.JobId);
+            await _matchResultRepo.SaveChangesAsync();
         }
 
         public async Task<JobListingDto?> GetJobByIdAsync(int jobId)
@@ -202,33 +251,16 @@ namespace CareerCrafter.Services.Implementations
 
         public async Task<List<JobListingDto>> GetRecommendedJobsAsync(int userId)
         {
-            var profile = await _jobSeekerRepo.GetProfileByUserIdAsync(userId);
-            if (profile == null) throw new NotFoundException("Job seeker profile not found.");
+            // Phase 5 / T43: the naive substring scorer that used to live here has been
+            // replaced by IMatchResultService, which blends semantic (embedding) similarity,
+            // explicit keyword overlap, and a location bonus (T41/T42). Signature and return
+            // shape are unchanged, so nothing calling this method had to change.
+            return await _matchResultService.GetRecommendedJobsWithScoresAsync(userId);
+        }
 
-            var jobs = await _jobRepo.GetAllActiveAsync();
-
-            // If no skills set, return 10 newest jobs as fallback
-            if (string.IsNullOrWhiteSpace(profile.Skills))
-                return jobs.OrderByDescending(j => j.PostedAt).Take(10).Select(j => MapToDto(j)).ToList();
-
-            var mySkills = profile.Skills
-                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => s.ToLowerInvariant())
-                .ToList();
-
-            return jobs
-                .Select(j => new {
-                    Job = j,
-                    Score = mySkills.Count(skill =>
-                        !string.IsNullOrWhiteSpace(j.RequiredSkills) &&
-                        j.RequiredSkills.ToLowerInvariant().Contains(skill))
-                })
-                .Where(x => x.Score > 0)
-                .OrderByDescending(x => x.Score)
-                .ThenByDescending(x => x.Job.PostedAt)
-                .Take(10)
-                .Select(x => MapToDto(x.Job))
-                .ToList();
+        public async Task<MatchExplanationDto> GetMatchExplanationAsync(int userId, int jobId)
+        {
+            return await _matchResultService.ExplainMatchAsync(userId, jobId);
         }
     }
 }

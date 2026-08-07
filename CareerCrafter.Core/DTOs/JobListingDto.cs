@@ -21,6 +21,15 @@ namespace CareerCrafter.Core.DTOs
         public bool? IsActive { get; set; }
         public string CompanyName { get; set; } = string.Empty;
         public string? Industry { get; set; }
+
+        /// <summary>
+        /// Populated only by recommendation/matching endpoints (Phase 5) — null for plain
+        /// search/create/update/my-listings results, where no candidate context exists.
+        /// </summary>
+        public decimal? MatchScore { get; set; }
+
+        /// <summary>Populated only alongside MatchScore when a full explanation has been generated.</summary>
+        public string? MatchExplanationSummary { get; set; }
     }
 
     public class CreateJobListingDto

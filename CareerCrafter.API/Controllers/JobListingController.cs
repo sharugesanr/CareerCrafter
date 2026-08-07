@@ -51,6 +51,14 @@ namespace CareerCrafter.API.Controllers
             return Ok(result);
         }
 
+        [HttpGet("{id}/match-explanation")]
+        [Authorize(Roles = "JobSeeker")]
+        public async Task<IActionResult> GetMatchExplanation(int id)
+        {
+            var result = await _service.GetMatchExplanationAsync(GetUserId(), id);
+            return Ok(result);
+        }
+
         [HttpGet("my-listings")]
         [Authorize(Roles = "Employer")]
         public async Task<IActionResult> GetMyListings()

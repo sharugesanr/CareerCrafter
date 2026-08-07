@@ -36,6 +36,13 @@ namespace CareerCrafter.Repositories.Implementations
                 .ToListAsync();
         }
 
+        public async Task<List<JobListing>> GetAllAsync()
+        {
+            return await _context.JobListings
+                .Include(j => j.EmployerProfile)
+                .ToListAsync();
+        }
+
         public async Task<List<JobListing>> GetByEmployerProfileIdAsync(int employerProfileId)
         {
             return await _context.JobListings
