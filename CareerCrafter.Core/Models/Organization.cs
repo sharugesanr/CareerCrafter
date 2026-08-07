@@ -63,5 +63,8 @@ namespace CareerCrafter.Core.Models
         public virtual ICollection<JobListing> JobListings { get; set; } = new List<JobListing>();
 
         public virtual ICollection<EmployeeOrganization> EmployeeOrganizations { get; set; } = new List<EmployeeOrganization>();
+
+        /// <summary>This organization's Department catalog (Enterprise Architecture Refactor, Phase 4).</summary>
+        public virtual ICollection<Department> Departments { get; set; } = new List<Department>();
     }
 }

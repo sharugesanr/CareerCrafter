@@ -18,10 +18,19 @@ namespace CareerCrafter.Core.Models
         public int OrganizationId { get; set; }
 
         /// <summary>
-        /// Department within the organization this employer operates in (e.g. "Engineering",
-        /// "Talent Acquisition"). Optional, set by the Organization Admin at creation time.
+        /// Legacy free-text department name. Superseded by <see cref="DepartmentId"/>/
+        /// <see cref="AssignedDepartment"/> below (Enterprise Architecture Refactor, Phase 4),
+        /// which point at a proper per-organization <see cref="Models.Department"/> catalog entry
+        /// instead of an arbitrary string. Retained only for data recorded before Phase 4 — do
+        /// not set this for new Employers.
         /// </summary>
         public string? Department { get; set; }
+
+        /// <summary>
+        /// FK to <see cref="Models.Department"/> (Enterprise Architecture Refactor, Phase 4).
+        /// Nullable — an Organization Admin may leave an Employer unassigned to a department.
+        /// </summary>
+        public int? DepartmentId { get; set; }
 
         /// <summary>
         /// Job title/designation of this employer within the organization (e.g. "Senior Recruiter").
@@ -51,6 +60,9 @@ namespace CareerCrafter.Core.Models
         public string? Description { get; set; }
 
         public virtual Organization Organization { get; set; } = null!;
+
+        /// <summary>The <see cref="Models.Department"/> this Employer is assigned to, if any. See <see cref="DepartmentId"/>.</summary>
+        public virtual Department? AssignedDepartment { get; set; }
 
         public virtual ICollection<JobListing> JobListings { get; set; } = new List<JobListing>();
 

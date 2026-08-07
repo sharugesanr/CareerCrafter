@@ -4,6 +4,7 @@ using CareerCrafter.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
@@ -135,6 +136,35 @@ namespace CareerCrafter.Data.Migrations
                     b.ToTable("ChatSessions");
                 });
 
+            modelBuilder.Entity("CareerCrafter.Core.Models.Department", b =>
+                {
+                    b.Property<int>("DepartmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DepartmentId"));
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETDATE()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("DepartmentId");
+
+                    b.HasIndex("OrganizationId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Departments");
+                });
+
             modelBuilder.Entity("CareerCrafter.Core.Models.Education", b =>
                 {
                     b.Property<int>("EducationId")
@@ -174,6 +204,10 @@ namespace CareerCrafter.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("EmployeeOrganizationId"));
 
+                    b.Property<string>("AdminNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTime?>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -182,6 +216,9 @@ namespace CareerCrafter.Data.Migrations
                     b.Property<string>("Department")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
 
                     b.Property<string>("EmployeeCode")
                         .HasMaxLength(50)
@@ -214,6 +251,8 @@ namespace CareerCrafter.Data.Migrations
 
                     b.HasKey("EmployeeOrganizationId");
 
+                    b.HasIndex("DepartmentId");
+
                     b.HasIndex("EmployerProfileId");
 
                     b.HasIndex("JobSeekerProfileId")
@@ -242,6 +281,9 @@ namespace CareerCrafter.Data.Migrations
                     b.Property<string>("Department")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
@@ -276,6 +318,8 @@ namespace CareerCrafter.Data.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("EmployerProfileId");
+
+                    b.HasIndex("DepartmentId");
 
                     b.HasIndex("OrganizationId");
 
@@ -934,6 +978,17 @@ namespace CareerCrafter.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("CareerCrafter.Core.Models.Department", b =>
+                {
+                    b.HasOne("CareerCrafter.Core.Models.Organization", "Organization")
+                        .WithMany("Departments")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
+                });
+
             modelBuilder.Entity("CareerCrafter.Core.Models.Education", b =>
                 {
                     b.HasOne("CareerCrafter.Core.Models.JobSeekerProfile", "JobSeekerProfile")
@@ -947,6 +1002,11 @@ namespace CareerCrafter.Data.Migrations
 
             modelBuilder.Entity("CareerCrafter.Core.Models.EmployeeOrganization", b =>
                 {
+                    b.HasOne("CareerCrafter.Core.Models.Department", "AssignedDepartment")
+                        .WithMany("EmployeeOrganizations")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("CareerCrafter.Core.Models.EmployerProfile", "EmployerProfile")
                         .WithMany("EmployeeOrganizations")
                         .HasForeignKey("EmployerProfileId")
@@ -965,6 +1025,8 @@ namespace CareerCrafter.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("AssignedDepartment");
+
                     b.Navigation("EmployerProfile");
 
                     b.Navigation("JobSeekerProfile");
@@ -974,6 +1036,11 @@ namespace CareerCrafter.Data.Migrations
 
             modelBuilder.Entity("CareerCrafter.Core.Models.EmployerProfile", b =>
                 {
+                    b.HasOne("CareerCrafter.Core.Models.Department", "AssignedDepartment")
+                        .WithMany("EmployerProfiles")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("CareerCrafter.Core.Models.Organization", "Organization")
                         .WithMany("EmployerProfiles")
                         .HasForeignKey("OrganizationId")
@@ -985,6 +1052,8 @@ namespace CareerCrafter.Data.Migrations
                         .HasForeignKey("CareerCrafter.Core.Models.EmployerProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("AssignedDepartment");
 
                     b.Navigation("Organization");
 
@@ -1155,6 +1224,13 @@ namespace CareerCrafter.Data.Migrations
                     b.Navigation("Messages");
                 });
 
+            modelBuilder.Entity("CareerCrafter.Core.Models.Department", b =>
+                {
+                    b.Navigation("EmployeeOrganizations");
+
+                    b.Navigation("EmployerProfiles");
+                });
+
             modelBuilder.Entity("CareerCrafter.Core.Models.EmployerProfile", b =>
                 {
                     b.Navigation("EmployeeOrganizations");
@@ -1195,6 +1271,8 @@ namespace CareerCrafter.Data.Migrations
 
             modelBuilder.Entity("CareerCrafter.Core.Models.Organization", b =>
                 {
+                    b.Navigation("Departments");
+
                     b.Navigation("EmployeeOrganizations");
 
                     b.Navigation("EmployerProfiles");

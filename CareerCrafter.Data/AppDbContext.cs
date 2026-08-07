@@ -36,6 +36,9 @@ namespace CareerCrafter.Data
         public DbSet<OrganizationAdminProfile> OrganizationAdminProfiles { get; set; }
         public DbSet<EmployeeOrganization> EmployeeOrganizations { get; set; }
 
+        // Enterprise Architecture Refactor, Phase 4 — Organization Admin backend
+        public DbSet<Department> Departments { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             // User
@@ -75,6 +78,12 @@ namespace CareerCrafter.Data
                       .WithMany(o => o.EmployerProfiles)
                       .HasForeignKey(e => e.OrganizationId)
                       .OnDelete(DeleteBehavior.NoAction);
+                // SetNull (Phase 4): deleting a Department must never cascade into deleting the
+                // Employers assigned to it — they simply become unassigned.
+                entity.HasOne(e => e.AssignedDepartment)
+                      .WithMany(d => d.EmployerProfiles)
+                      .HasForeignKey(e => e.DepartmentId)
+                      .OnDelete(DeleteBehavior.SetNull);
             });
 
             // JobSeekerProfile
@@ -361,6 +370,7 @@ namespace CareerCrafter.Data
                 entity.Property(e => e.Status).IsRequired().HasMaxLength(20).HasDefaultValue("Pending");
                 entity.Property(e => e.EmployeeCode).HasMaxLength(50);
                 entity.Property(e => e.Notes).HasMaxLength(1000);
+                entity.Property(e => e.AdminNotes).HasMaxLength(500);
                 entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETDATE()");
 
                 // A Job Seeker belongs to at most ONE organization at a time: enforced at the
@@ -389,6 +399,36 @@ namespace CareerCrafter.Data
                       .WithMany(p => p.EmployeeOrganizations)
                       .HasForeignKey(e => e.EmployerProfileId)
                       .OnDelete(DeleteBehavior.NoAction);
+
+                // NoAction (not SetNull): Organizations already cascades directly into
+                // EmployeeOrganizations above, and Departments also cascades from Organizations
+                // (see the Department config below) — a SetNull hop from Departments into
+                // EmployeeOrganizations would give SQL Server two separate cascading paths from
+                // Organizations into this same table ("may cause cycles or multiple cascade
+                // paths"), which it rejects at migration time. EmployerProfile.AssignedDepartment
+                // below doesn't hit this because Organizations->EmployerProfiles is NoAction, not
+                // Cascade, so there's only one cascading path into that table.
+                entity.HasOne(e => e.AssignedDepartment)
+                      .WithMany(d => d.EmployeeOrganizations)
+                      .HasForeignKey(e => e.DepartmentId)
+                      .OnDelete(DeleteBehavior.NoAction);
+            });
+
+            // Department
+            modelBuilder.Entity<Department>(entity =>
+            {
+                entity.HasKey(e => e.DepartmentId);
+                entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+                entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETDATE()");
+
+                // A department name must be unique within its own organization, but the same name
+                // ("Engineering", say) is free to exist under a different organization.
+                entity.HasIndex(e => new { e.OrganizationId, e.Name }).IsUnique();
+
+                entity.HasOne(e => e.Organization)
+                      .WithMany(o => o.Departments)
+                      .HasForeignKey(e => e.OrganizationId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }

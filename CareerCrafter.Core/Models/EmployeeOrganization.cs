@@ -32,7 +32,18 @@ namespace CareerCrafter.Core.Models
         /// </summary>
         public int EmployerProfileId { get; set; }
 
+        /// <summary>
+        /// Legacy free-text department name. Superseded by <see cref="DepartmentId"/>/
+        /// <see cref="AssignedDepartment"/> below (Enterprise Architecture Refactor, Phase 4).
+        /// Retained only for data recorded before Phase 4 — do not set this for new requests.
+        /// </summary>
         public string? Department { get; set; }
+
+        /// <summary>
+        /// FK to <see cref="Models.Department"/> (Enterprise Architecture Refactor, Phase 4).
+        /// Nullable at request time; an Organization Admin may set it when approving the request.
+        /// </summary>
+        public int? DepartmentId { get; set; }
 
         /// <summary>
         /// "Pending" | "Approved" | "Rejected". Set by the Organization Admin.
@@ -51,6 +62,14 @@ namespace CareerCrafter.Core.Models
         /// </summary>
         public string? Notes { get; set; }
 
+        /// <summary>
+        /// The Organization Admin's own remark recorded when approving or rejecting this request
+        /// (Enterprise Architecture Refactor, Phase 4) — deliberately a separate field from
+        /// <see cref="Notes"/>, which belongs to the candidate's own submission and must never be
+        /// overwritten by the reviewer.
+        /// </summary>
+        public string? AdminNotes { get; set; }
+
         public DateTime? CreatedAt { get; set; }
 
         public DateTime? UpdatedAt { get; set; }
@@ -60,5 +79,8 @@ namespace CareerCrafter.Core.Models
         public virtual Organization Organization { get; set; } = null!;
 
         public virtual EmployerProfile EmployerProfile { get; set; } = null!;
+
+        /// <summary>The <see cref="Models.Department"/> this internal-employee record is assigned to, if any. See <see cref="DepartmentId"/>.</summary>
+        public virtual Department? AssignedDepartment { get; set; }
     }
 }

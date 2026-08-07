@@ -79,6 +79,13 @@ namespace CareerCrafter.API
                 builder.Services.AddScoped<IOrganizationRepository, OrganizationRepository>();
                 builder.Services.AddScoped<IOrganizationService, OrganizationService>();
 
+                // Enterprise Architecture Refactor, Phase 4 — Organization Admin backend: Employer
+                // management, Department management, EmployeeOrganization request/approve/reject.
+                builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+                builder.Services.AddScoped<IDepartmentService, DepartmentService>();
+                builder.Services.AddScoped<IEmployeeOrganizationRepository, EmployeeOrganizationRepository>();
+                builder.Services.AddScoped<IEmployeeOrganizationService, EmployeeOrganizationService>();
+
                 // Phase 3 — AI Infrastructure: Groq chat completion client (Polly retry +
                 // circuit breaker), provider-agnostic embeddings client (HuggingFace today, via
                 // EmbeddingProviderFactory), prompt template registry, response cache. No
