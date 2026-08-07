@@ -9,8 +9,11 @@ namespace CareerCrafter.Repositories.Interfaces
     /// request/approve/reject workflow (Enterprise Architecture Refactor, Phase 4). Kept separate
     /// from <see cref="IJobSeekerRepository"/>/<see cref="IEmployerRepository"/> since this is its
     /// own growing surface: a candidate's own request history today, Organization Admin review
-    /// today, and (from Phase 5 onward) an automatic trigger fired when a hiring decision on a
-    /// JobListing Application is marked "Hired".
+    /// today, and — as of Phase 5 — the hiring-flow trigger fired when a JobListing Application's
+    /// status is set to "Hired" (see EmployeeOrganizationService.CreateFromHireAsync). That
+    /// trigger deliberately reuses <see cref="GetByJobSeekerProfileIdAsync"/> below rather than
+    /// adding a dedicated query method, so there's exactly one place that loads a candidate's
+    /// full EmployeeOrganization history.
     /// </summary>
     public interface IEmployeeOrganizationRepository
     {

@@ -202,6 +202,108 @@ namespace CareerCrafter.Services.Implementations
             return MapToSummaryDto(request);
         }
 
+        /// <summary>
+        /// Enterprise Architecture Refactor, Phase 5 — the hiring-flow trigger for internal-
+        /// employee eligibility. Called by ApplicationService when an Application's status is
+        /// set to "Hired". Reuses <see cref="IEmployeeOrganizationRepository.GetByJobSeekerProfileIdAsync"/>
+        /// (the candidate's full request history) rather than adding a new repository query, so
+        /// there's exactly one place that loads a candidate's EmployeeOrganization rows.
+        /// </summary>
+        public async Task CreateFromHireAsync(int jobSeekerProfileId, int employerProfileId, int applicationId, string jobTitle)
+        {
+            var employer = await _employerRepository.GetByIdAsync(employerProfileId)
+                ?? throw new NotFoundException($"Employer {employerProfileId} was not found.");
+
+            var existingRequests = await _employeeOrganizationRepository.GetByJobSeekerProfileIdAsync(jobSeekerProfileId);
+
+            var alreadyApprovedHere = existingRequests.FirstOrDefault(r =>
+                r.OrganizationId == employer.OrganizationId && string.Equals(r.Status, "Approved", StringComparison.OrdinalIgnoreCase));
+            if (alreadyApprovedHere != null)
+            {
+                _logger.LogInformation(
+                    "Job Seeker {JobSeekerProfileId} is already an approved internal employee of Organization {OrganizationId}; hire trigger for Application {ApplicationId} skipped.",
+                    jobSeekerProfileId, employer.OrganizationId, applicationId);
+                return;
+            }
+
+            var approvedElsewhere = existingRequests.FirstOrDefault(r =>
+                r.OrganizationId != employer.OrganizationId && string.Equals(r.Status, "Approved", StringComparison.OrdinalIgnoreCase));
+            if (approvedElsewhere != null)
+            {
+                // The filtered unique index (AppDbContext, Phase 1) allows only one Approved
+                // EmployeeOrganization per candidate at a time. Being hired here doesn't
+                // automatically displace an existing internal-employee membership at a different
+                // organization — that's a deliberate decision a candidate or Organization Admin
+                // should make explicitly, not something a hiring click should do silently. Skip,
+                // non-blocking: the hiring decision itself still stands either way.
+                _logger.LogWarning(
+                    "Job Seeker {JobSeekerProfileId} is already an approved internal employee of a different Organization ({ExistingOrganizationId}); skipping automatic internal-employee creation for Organization {OrganizationId} triggered by hiring on Application {ApplicationId}.",
+                    jobSeekerProfileId, approvedElsewhere.OrganizationId, employer.OrganizationId, applicationId);
+                return;
+            }
+
+            var pendingHere = existingRequests.FirstOrDefault(r =>
+                r.OrganizationId == employer.OrganizationId && string.Equals(r.Status, "Pending", StringComparison.OrdinalIgnoreCase));
+
+            int savedRequestId;
+            if (pendingHere != null)
+            {
+                // The candidate already self-submitted an Internal Mobility request for this
+                // Organization (Phase 4) — being hired approves it, so auto-approve that request
+                // rather than inserting a second, duplicate row. Re-point it at the Employer who
+                // actually did the hiring, which may differ from whichever Employer the candidate
+                // originally named when submitting the request.
+                pendingHere.EmployerProfileId = employerProfileId;
+                pendingHere.DepartmentId ??= employer.DepartmentId;
+                pendingHere.Status = "Approved";
+                pendingHere.JoinedDate = DateTime.Now;
+                pendingHere.UpdatedAt = DateTime.Now;
+                pendingHere.AdminNotes = $"Auto-approved: hired via job application #{applicationId} (\"{jobTitle}\").";
+
+                await _employeeOrganizationRepository.SaveChangesAsync();
+                savedRequestId = pendingHere.EmployeeOrganizationId;
+
+                _logger.LogInformation(
+                    "Auto-approved existing internal-employee request {EmployeeOrganizationId} for Job Seeker {JobSeekerProfileId} after being hired on Application {ApplicationId}.",
+                    savedRequestId, jobSeekerProfileId, applicationId);
+            }
+            else
+            {
+                var newRequest = new EmployeeOrganization
+                {
+                    JobSeekerProfileId = jobSeekerProfileId,
+                    OrganizationId = employer.OrganizationId,
+                    EmployerProfileId = employerProfileId,
+                    DepartmentId = employer.DepartmentId,
+                    Status = "Approved",
+                    JoinedDate = DateTime.Now,
+                    AdminNotes = $"Auto-created: hired via job application #{applicationId} (\"{jobTitle}\").",
+                    CreatedAt = DateTime.Now,
+                    UpdatedAt = DateTime.Now
+                };
+
+                await _employeeOrganizationRepository.AddAsync(newRequest);
+                await _employeeOrganizationRepository.SaveChangesAsync();
+                savedRequestId = newRequest.EmployeeOrganizationId;
+
+                _logger.LogInformation(
+                    "Created internal-employee record {EmployeeOrganizationId} for Job Seeker {JobSeekerProfileId} after being hired on Application {ApplicationId}.",
+                    savedRequestId, jobSeekerProfileId, applicationId);
+            }
+
+            // Re-fetch with full includes (JobSeekerProfile.User, Organization) for the
+            // notification below — the tracked entity above only has scalar FKs set/changed, not
+            // necessarily the navigation properties NotifyCandidateAsync reads.
+            var reloaded = await _employeeOrganizationRepository.GetByIdAsync(savedRequestId);
+            if (reloaded != null)
+            {
+                await NotifyCandidateAsync(
+                    reloaded,
+                    "You're now an internal employee",
+                    $"Congratulations — being hired for '{jobTitle}' has made you an internal employee of '{reloaded.Organization.Name}'.");
+            }
+        }
+
         private async Task<Organization> GetApprovedOrganizationOrThrowAsync(int organizationId)
         {
             var organization = await _organizationRepository.GetByIdAsync(organizationId)

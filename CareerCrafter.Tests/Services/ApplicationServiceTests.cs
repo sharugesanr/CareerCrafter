@@ -20,6 +20,7 @@ namespace CareerCrafter.Tests.Services
         private Mock<IEmailService> _emailServiceMock = null!;
         private Mock<INotificationService> _notificationServiceMock = null!;
         private Mock<IMatchResultService> _matchResultServiceMock = null!;
+        private Mock<IEmployeeOrganizationService> _employeeOrganizationServiceMock = null!;
         private Mock<ILogger<ApplicationService>> _loggerMock = null!;
         private ApplicationService _service = null!;
 
@@ -33,6 +34,7 @@ namespace CareerCrafter.Tests.Services
             _emailServiceMock = new Mock<IEmailService>();
             _notificationServiceMock = new Mock<INotificationService>();
             _matchResultServiceMock = new Mock<IMatchResultService>();
+            _employeeOrganizationServiceMock = new Mock<IEmployeeOrganizationService>();
             _loggerMock = new Mock<ILogger<ApplicationService>>();
 
 
@@ -49,6 +51,14 @@ namespace CareerCrafter.Tests.Services
                     It.IsAny<string>()))
                 .Returns(Task.CompletedTask);
 
+            _employeeOrganizationServiceMock
+                .Setup(x => x.CreateFromHireAsync(
+                    It.IsAny<int>(),
+                    It.IsAny<int>(),
+                    It.IsAny<int>(),
+                    It.IsAny<string>()))
+                .Returns(Task.CompletedTask);
+
             _service = new ApplicationService(
     _applicationRepoMock.Object,
     _jobSeekerRepoMock.Object,
@@ -57,6 +67,7 @@ namespace CareerCrafter.Tests.Services
     _emailServiceMock.Object,
     _notificationServiceMock.Object,
     _matchResultServiceMock.Object,
+    _employeeOrganizationServiceMock.Object,
     _loggerMock.Object);
         }
 
@@ -133,7 +144,15 @@ namespace CareerCrafter.Tests.Services
                 EmployerProfile = new EmployerProfile
                 {
                     EmployerProfileId = employerProfileId,
-                    CompanyName = "TestCorp"
+                    CompanyName = "TestCorp",
+                    // Phase 5: ApplicationService.MapToApplicationDto now reads company identity
+                    // from Organization.Name rather than the legacy CompanyName column above.
+                    Organization = new Organization
+                    {
+                        OrganizationId = 1,
+                        Name = "TestCorp",
+                        OfficialEmail = "hr@testcorp.example"
+                    }
                 }
             };
         }
@@ -774,7 +793,7 @@ namespace CareerCrafter.Tests.Services
                 async () => await _service.UpdateApplicationStatusAsync(1, 1, dto));
 
             Assert.That(ex!.Message,
-                Is.EqualTo("Invalid status. Valid values: Applied, Reviewed, Shortlisted, Rejected."));
+                Is.EqualTo("Invalid status. Valid values: Applied, Reviewed, Shortlisted, Hired, Rejected."));
         }
 
         [Test]
@@ -829,7 +848,94 @@ namespace CareerCrafter.Tests.Services
                 Is.EqualTo("Cannot update status of a rejected application."));
         }
 
-        
+        [Test]
+        public void UpdateApplicationStatusAsync_HiredApplication_ThrowsValidationException()
+        {
+            var employer = CreateEmployer();
+            var application = CreateApplication(status: "Hired");
+
+            _employerRepoMock
+                .Setup(r => r.GetByUserIdAsync(1))
+                .ReturnsAsync(employer);
+
+            _applicationRepoMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(application);
+
+            var dto = new UpdateApplicationStatusDto
+            {
+                Status = "Reviewed"
+            };
+
+            var ex = Assert.ThrowsAsync<ValidationException>(
+                async () => await _service.UpdateApplicationStatusAsync(1, 1, dto));
+
+            Assert.That(ex!.Message,
+                Is.EqualTo("Cannot update status of a hired application."));
+        }
+
+        [Test]
+        public async Task UpdateApplicationStatusAsync_Hired_TriggersEmployeeOrganizationCreation()
+        {
+            var employer = CreateEmployer();
+            var application = CreateApplication(status: "Applied");
+
+            _employerRepoMock
+                .Setup(r => r.GetByUserIdAsync(1))
+                .ReturnsAsync(employer);
+
+            _applicationRepoMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(application);
+
+            var dto = new UpdateApplicationStatusDto
+            {
+                Status = "Hired"
+            };
+
+            var result = await _service.UpdateApplicationStatusAsync(1, 1, dto);
+
+            Assert.That(result.Status, Is.EqualTo("Hired"));
+
+            _employeeOrganizationServiceMock.Verify(s => s.CreateFromHireAsync(
+                application.JobSeekerProfileId,
+                application.Job.EmployerProfileId,
+                application.ApplicationId,
+                application.Job.Title),
+                Times.Once);
+        }
+
+        [Test]
+        public async Task UpdateApplicationStatusAsync_Hired_EmployeeOrganizationCreationFails_StatusStillUpdated()
+        {
+            var employer = CreateEmployer();
+            var application = CreateApplication(status: "Applied");
+
+            _employerRepoMock
+                .Setup(r => r.GetByUserIdAsync(1))
+                .ReturnsAsync(employer);
+
+            _applicationRepoMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(application);
+
+            _employeeOrganizationServiceMock
+                .Setup(s => s.CreateFromHireAsync(
+                    It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string>()))
+                .ThrowsAsync(new Exception("Unexpected failure"));
+
+            var dto = new UpdateApplicationStatusDto
+            {
+                Status = "Hired"
+            };
+
+            var result = await _service.UpdateApplicationStatusAsync(1, 1, dto);
+
+            Assert.That(result.Status, Is.EqualTo("Hired"));
+            _applicationRepoMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+        }
+
+
 
         [Test]
         public async Task UpdateApplicationStatusAsync_EmailFails_StatusStillUpdated()

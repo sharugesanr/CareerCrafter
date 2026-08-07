@@ -278,5 +278,87 @@ namespace CareerCrafter.Tests.Services
             Assert.ThrowsAsync<NotFoundException>(async () =>
                 await _service.RejectAsync(1, 1, new RejectEmployeeOrganizationRequestDto { AdminNotes = "Any reason" }));
         }
+
+        // --- CreateFromHireAsync (Enterprise Architecture Refactor, Phase 5 — hiring-flow trigger) ---
+
+        [Test]
+        public async Task CreateFromHireAsync_NoExistingRequest_CreatesApprovedRecordAndNotifies()
+        {
+            var employer = BuildEmployer(1, 1);
+            var reloaded = BuildRequest(10, jobSeekerProfileId: 5, organizationId: 1, employerProfileId: 1, status: "Approved");
+
+            _employerRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(employer);
+            _employeeOrgRepoMock.Setup(r => r.GetByJobSeekerProfileIdAsync(5)).ReturnsAsync(new List<EmployeeOrganization>());
+            _employeeOrgRepoMock.Setup(r => r.AddAsync(It.IsAny<EmployeeOrganization>())).Returns(Task.CompletedTask);
+            _employeeOrgRepoMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
+            _employeeOrgRepoMock.Setup(r => r.GetByIdAsync(It.IsAny<int>())).ReturnsAsync(reloaded);
+
+            await _service.CreateFromHireAsync(jobSeekerProfileId: 5, employerProfileId: 1, applicationId: 99, jobTitle: "Backend Developer");
+
+            _employeeOrgRepoMock.Verify(r => r.AddAsync(It.Is<EmployeeOrganization>(e =>
+                e.JobSeekerProfileId == 5 && e.OrganizationId == 1 && e.EmployerProfileId == 1 && e.Status == "Approved")), Times.Once);
+            _employeeOrgRepoMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+            _notificationServiceMock.Verify(n => n.CreateNotificationAsync(reloaded.JobSeekerProfile.User.UserId, It.IsAny<string>()), Times.Once);
+        }
+
+        [Test]
+        public async Task CreateFromHireAsync_ExistingPendingForSameOrganization_AutoApprovesExistingRequest()
+        {
+            var employer = BuildEmployer(2, 1);
+            var pending = BuildRequest(20, jobSeekerProfileId: 5, organizationId: 1, employerProfileId: 1, status: "Pending");
+            var reloaded = BuildRequest(20, jobSeekerProfileId: 5, organizationId: 1, employerProfileId: 2, status: "Approved");
+
+            _employerRepoMock.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(employer);
+            _employeeOrgRepoMock.Setup(r => r.GetByJobSeekerProfileIdAsync(5)).ReturnsAsync(new List<EmployeeOrganization> { pending });
+            _employeeOrgRepoMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
+            _employeeOrgRepoMock.Setup(r => r.GetByIdAsync(20)).ReturnsAsync(reloaded);
+
+            await _service.CreateFromHireAsync(jobSeekerProfileId: 5, employerProfileId: 2, applicationId: 77, jobTitle: "QA Engineer");
+
+            Assert.That(pending.Status, Is.EqualTo("Approved"));
+            Assert.That(pending.EmployerProfileId, Is.EqualTo(2));
+            Assert.That(pending.JoinedDate, Is.Not.Null);
+            _employeeOrgRepoMock.Verify(r => r.AddAsync(It.IsAny<EmployeeOrganization>()), Times.Never);
+            _employeeOrgRepoMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+        }
+
+        [Test]
+        public async Task CreateFromHireAsync_AlreadyApprovedForSameOrganization_NoOp()
+        {
+            var employer = BuildEmployer(1, 1);
+            var approved = BuildRequest(30, jobSeekerProfileId: 5, organizationId: 1, employerProfileId: 1, status: "Approved");
+
+            _employerRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(employer);
+            _employeeOrgRepoMock.Setup(r => r.GetByJobSeekerProfileIdAsync(5)).ReturnsAsync(new List<EmployeeOrganization> { approved });
+
+            await _service.CreateFromHireAsync(jobSeekerProfileId: 5, employerProfileId: 1, applicationId: 55, jobTitle: "Backend Developer");
+
+            _employeeOrgRepoMock.Verify(r => r.AddAsync(It.IsAny<EmployeeOrganization>()), Times.Never);
+            _employeeOrgRepoMock.Verify(r => r.SaveChangesAsync(), Times.Never);
+        }
+
+        [Test]
+        public async Task CreateFromHireAsync_ApprovedForDifferentOrganization_SkipsCreation()
+        {
+            var employer = BuildEmployer(1, 1);
+            var approvedElsewhere = BuildRequest(40, jobSeekerProfileId: 5, organizationId: 2, employerProfileId: 9, status: "Approved");
+
+            _employerRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(employer);
+            _employeeOrgRepoMock.Setup(r => r.GetByJobSeekerProfileIdAsync(5)).ReturnsAsync(new List<EmployeeOrganization> { approvedElsewhere });
+
+            await _service.CreateFromHireAsync(jobSeekerProfileId: 5, employerProfileId: 1, applicationId: 66, jobTitle: "Backend Developer");
+
+            _employeeOrgRepoMock.Verify(r => r.AddAsync(It.IsAny<EmployeeOrganization>()), Times.Never);
+            _employeeOrgRepoMock.Verify(r => r.SaveChangesAsync(), Times.Never);
+        }
+
+        [Test]
+        public void CreateFromHireAsync_EmployerNotFound_ThrowsNotFoundException()
+        {
+            _employerRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync((EmployerProfile?)null);
+
+            Assert.ThrowsAsync<NotFoundException>(async () =>
+                await _service.CreateFromHireAsync(jobSeekerProfileId: 5, employerProfileId: 1, applicationId: 1, jobTitle: "Job"));
+        }
     }
 }

@@ -21,17 +21,22 @@ namespace CareerCrafter.Repositories.Implementations
             _context = context;
         }
 
+        // Phase 5 (Enterprise Architecture Refactor): every query below now also loads
+        // EmployerProfile.Organization, since JobListingService.MapToDto/SearchJobsAsync read
+        // CompanyName from Organization.Name rather than the legacy EmployerProfile.CompanyName
+        // column — see that service for the rationale.
+
         public async Task<JobListing?> GetByIdAsync(int jobId)
         {
             return await _context.JobListings
-                .Include(j => j.EmployerProfile)
+                .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
                 .FirstOrDefaultAsync(j => j.JobId == jobId);
         }
 
         public async Task<List<JobListing>> GetAllActiveAsync()
         {
             return await _context.JobListings
-                .Include(j => j.EmployerProfile)
+                .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
                 .Where(j => j.IsActive == true && j.IsInternalOnly != true)
                 .ToListAsync();
         }
@@ -39,7 +44,7 @@ namespace CareerCrafter.Repositories.Implementations
         public async Task<List<JobListing>> GetAllActiveInternalOnlyAsync()
         {
             return await _context.JobListings
-                .Include(j => j.EmployerProfile)
+                .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
                 .Where(j => j.IsActive == true && j.IsInternalOnly == true)
                 .ToListAsync();
         }
@@ -47,14 +52,14 @@ namespace CareerCrafter.Repositories.Implementations
         public async Task<List<JobListing>> GetAllAsync()
         {
             return await _context.JobListings
-                .Include(j => j.EmployerProfile)
+                .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
                 .ToListAsync();
         }
 
         public async Task<List<JobListing>> GetByEmployerProfileIdAsync(int employerProfileId)
         {
             return await _context.JobListings
-                .Include(j => j.EmployerProfile)
+                .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
                 .Where(j => j.EmployerProfileId == employerProfileId)
                 .ToListAsync();
         }

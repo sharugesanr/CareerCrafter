@@ -21,6 +21,7 @@ namespace CareerCrafter.Services.Implementations
         private readonly IEmailService _emailService;
         private readonly INotificationService _notificationService;
         private readonly IMatchResultService _matchResultService;
+        private readonly IEmployeeOrganizationService _employeeOrganizationService;
         private readonly ILogger<ApplicationService> _logger;
 
         public ApplicationService(
@@ -31,6 +32,7 @@ namespace CareerCrafter.Services.Implementations
             IEmailService emailService,
             INotificationService notificationService,
             IMatchResultService matchResultService,
+            IEmployeeOrganizationService employeeOrganizationService,
             ILogger<ApplicationService> logger)
         {
             _applicationRepo = applicationRepo;
@@ -40,6 +42,7 @@ namespace CareerCrafter.Services.Implementations
             _emailService = emailService;
             _notificationService = notificationService;
             _matchResultService = matchResultService;
+            _employeeOrganizationService = employeeOrganizationService;
             _logger = logger;
         }
         private static ApplicationDto MapToApplicationDto(Application application)
@@ -49,7 +52,10 @@ namespace CareerCrafter.Services.Implementations
                 ApplicationId = application.ApplicationId,
                 JobId = application.JobId,
                 JobTitle = application.Job.Title,
-                CompanyName = application.Job.EmployerProfile.CompanyName,
+                // Enterprise Architecture Refactor, Phase 5: company identity now reads from
+                // Organization.Name, not the legacy EmployerProfile.CompanyName column — see
+                // JobListingService.MapToDto for the same migration and its rationale.
+                CompanyName = application.Job.EmployerProfile.Organization.Name,
                 Status = application.Status,
                 AppliedAt = application.AppliedAt,
                 CoverNote = application.CoverNote,
@@ -227,9 +233,16 @@ namespace CareerCrafter.Services.Implementations
             if (application.Status == "Rejected")
                 throw new ValidationException("Cannot update status of a rejected application.");
 
-            var validStatuses = new[] { "Applied", "Reviewed", "Shortlisted", "Rejected" };
+            // Enterprise Architecture Refactor, Phase 5: Hired is terminal, same as Withdrawn/
+            // Rejected above — once a candidate is hired for this job, the decision (and the
+            // internal-employee record it creates below) shouldn't be silently overwritten by a
+            // later status edit.
+            if (application.Status == "Hired")
+                throw new ValidationException("Cannot update status of a hired application.");
+
+            var validStatuses = new[] { "Applied", "Reviewed", "Shortlisted", "Hired", "Rejected" };
             if (!validStatuses.Contains(dto.Status))
-                throw new ValidationException("Invalid status. Valid values: Applied, Reviewed, Shortlisted, Rejected.");
+                throw new ValidationException("Invalid status. Valid values: Applied, Reviewed, Shortlisted, Hired, Rejected.");
 
             application.Status = dto.Status;
 
@@ -252,6 +265,31 @@ namespace CareerCrafter.Services.Implementations
             catch (Exception)
             {
                 // Email/notification failure should not break status update
+            }
+
+            // Enterprise Architecture Refactor, Phase 5 — hiring-flow trigger: being Hired makes
+            // a candidate an internal employee of the hiring Employer's Organization. Delegates
+            // to EmployeeOrganizationService.CreateFromHireAsync rather than duplicating the
+            // EmployeeOrganization creation/approval logic already living there for the
+            // self-service Internal Mobility request flow (Phase 4). Non-blocking, same pattern
+            // as the email/notification call above: a failure here must never mask or roll back
+            // the hiring decision that already committed.
+            if (dto.Status == "Hired")
+            {
+                try
+                {
+                    await _employeeOrganizationService.CreateFromHireAsync(
+                        application.JobSeekerProfileId,
+                        application.Job.EmployerProfileId,
+                        application.ApplicationId,
+                        application.Job.Title);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex,
+                        "Failed to create/approve an internal-employee record for Application {ApplicationId} after hiring.",
+                        application.ApplicationId);
+                }
             }
 
             return MapToApplicantDto(application);

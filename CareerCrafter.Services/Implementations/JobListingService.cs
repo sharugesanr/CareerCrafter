@@ -54,7 +54,12 @@ namespace CareerCrafter.Services.Implementations
                 PostedAt = job.PostedAt,
                 Deadline = job.Deadline,
                 IsActive = job.IsActive,
-                CompanyName = job.EmployerProfile.CompanyName,
+                // Enterprise Architecture Refactor, Phase 5: company identity now reads from
+                // Organization.Name, not the legacy EmployerProfile.CompanyName column (Phase 1's
+                // doc comment on EmployerProfile.CompanyName flagged this as the intended
+                // call-site migration once Phase 5 landed). Industry has no Organization
+                // equivalent yet, so it still reads from EmployerProfile for now.
+                CompanyName = job.EmployerProfile.Organization.Name,
                 Industry = job.EmployerProfile.Industry,
                 IsInternalOnly = job.IsInternalOnly
             };
@@ -72,6 +77,13 @@ namespace CareerCrafter.Services.Implementations
             var job = new JobListing
             {
                 EmployerProfileId = employer.EmployerProfileId,
+                // Enterprise Architecture Refactor, Phase 5: JobListings.OrganizationId is a
+                // required (NOT NULL) column since Phase 1, but nothing set it on create until
+                // now — every job posted since Phase 1 landed would have failed this insert with
+                // a NOT NULL constraint violation. Denormalized straight from the owning
+                // Employer's own OrganizationId, exactly as the JobListing.OrganizationId doc
+                // comment describes.
+                OrganizationId = employer.OrganizationId,
                 Title = dto.Title,
                 Description = dto.Description,
                 Location = dto.Location,
@@ -197,7 +209,9 @@ namespace CareerCrafter.Services.Implementations
                 jobs = jobs.Where(j => j.JobType != null && j.JobType.Equals(searchDto.JobType, StringComparison.OrdinalIgnoreCase)).ToList();
 
             if (!string.IsNullOrWhiteSpace(searchDto.CompanyName))
-                jobs = jobs.Where(j => j.EmployerProfile.CompanyName.Contains(searchDto.CompanyName, StringComparison.OrdinalIgnoreCase)).ToList();
+                // Phase 5: filter by Organization.Name, matching the CompanyName call-site
+                // migration in MapToDto above — see that method's comment.
+                jobs = jobs.Where(j => j.EmployerProfile.Organization.Name.Contains(searchDto.CompanyName, StringComparison.OrdinalIgnoreCase)).ToList();
 
             // Sorting
             jobs = searchDto.SortBy?.ToLower() == "oldest"

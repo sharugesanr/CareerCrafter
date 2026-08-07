@@ -47,14 +47,23 @@ namespace CareerCrafter.Tests.Services
     _loggerMock.Object);
         }
 
-        private static EmployerProfile CreateEmployer(int profileId = 1, int userId = 1)
+        private static EmployerProfile CreateEmployer(int profileId = 1, int userId = 1, int organizationId = 1)
         {
             return new EmployerProfile
             {
                 EmployerProfileId = profileId,
                 UserId = userId,
+                OrganizationId = organizationId,
                 CompanyName = "TestCorp",
-                Industry = "IT"
+                Industry = "IT",
+                // Phase 5: JobListingService.MapToDto/SearchJobsAsync now read company identity
+                // from Organization.Name rather than the legacy CompanyName column above.
+                Organization = new Organization
+                {
+                    OrganizationId = organizationId,
+                    Name = "TestCorp",
+                    OfficialEmail = "hr@testcorp.example"
+                }
             };
         }
 
@@ -96,6 +105,28 @@ namespace CareerCrafter.Tests.Services
             Assert.That(result, Is.Not.Null);
             Assert.That(result.Title, Is.EqualTo("Backend Developer"));
             _jobRepoMock.Verify(r => r.AddAsync(It.IsAny<JobListing>()), Times.Once);
+        }
+
+        [Test]
+        public async Task CreateJobAsync_ValidEmployer_SetsOrganizationIdFromEmployer()
+        {
+            // Phase 5 regression test: JobListings.OrganizationId is a required column since
+            // Phase 1 but nothing populated it on create until this phase — this pins that fix.
+            var employer = CreateEmployer(organizationId: 7);
+            var dto = new CreateJobListingDto { Title = "Backend Developer", Description = "Job description" };
+
+            JobListing? captured = null;
+            _employerRepoMock.Setup(r => r.GetByUserIdAsync(1)).ReturnsAsync(employer);
+            _jobRepoMock.Setup(r => r.AddAsync(It.IsAny<JobListing>()))
+                .Callback<JobListing>(j => captured = j)
+                .Returns(Task.CompletedTask);
+            _jobRepoMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
+            _jobRepoMock.Setup(r => r.GetByIdAsync(It.IsAny<int>())).ReturnsAsync(CreateJob());
+
+            await _service.CreateJobAsync(1, dto);
+
+            Assert.That(captured, Is.Not.Null);
+            Assert.That(captured!.OrganizationId, Is.EqualTo(7));
         }
 
         [Test]

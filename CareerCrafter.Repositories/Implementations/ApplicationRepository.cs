@@ -24,6 +24,10 @@ namespace CareerCrafter.Repositories.Implementations
             return await _context.Applications
                     .Include(a => a.Job)
                     .ThenInclude(j => j.EmployerProfile)
+                    // Phase 5 (Enterprise Architecture Refactor): ApplicationService.MapToApplicationDto
+                    // reads CompanyName from Organization.Name now, not the legacy
+                    // EmployerProfile.CompanyName column.
+                    .ThenInclude(e => e.Organization)
                     .Include(a => a.JobSeekerProfile)
                     .ThenInclude(p => p.User)
                     .Include(a => a.Resume)
@@ -42,6 +46,7 @@ namespace CareerCrafter.Repositories.Implementations
             return await _context.Applications
                 .Include(a => a.Job)
                     .ThenInclude(j => j.EmployerProfile)
+                        .ThenInclude(e => e.Organization)
                 .Include(a => a.Resume)
                 .Include(a => a.MatchResult)
                 .Where(a => a.JobSeekerProfileId == jobSeekerProfileId)
