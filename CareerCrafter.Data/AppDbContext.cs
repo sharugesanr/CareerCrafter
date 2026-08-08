@@ -95,7 +95,6 @@ namespace CareerCrafter.Data
                 entity.Property(e => e.Location).HasMaxLength(100);
                 entity.Property(e => e.Summary).HasMaxLength(1000);
                 entity.Property(e => e.Skills).HasMaxLength(500);
-                entity.Property(e => e.IsInternalEmployee).HasDefaultValue(false);
                 entity.HasOne(e => e.User)
                       .WithOne(u => u.JobSeekerProfile)
                       .HasForeignKey<JobSeekerProfile>(e => e.UserId)

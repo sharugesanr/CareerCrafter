@@ -26,6 +26,7 @@ namespace CareerCrafter.Services.Implementations
         private readonly IChatRepository _chatRepo;
         private readonly IJobSeekerRepository _jobSeekerRepo;
         private readonly ISkillProfileRepository _skillProfileRepo;
+        private readonly IEmployeeOrganizationRepository _employeeOrganizationRepo;
         private readonly IChatCompletionService _chatCompletionService;
         private readonly IPromptTemplateProvider _promptTemplateProvider;
         private readonly ILogger<CareerAdvisorService> _logger;
@@ -44,6 +45,7 @@ namespace CareerCrafter.Services.Implementations
             IChatRepository chatRepo,
             IJobSeekerRepository jobSeekerRepo,
             ISkillProfileRepository skillProfileRepo,
+            IEmployeeOrganizationRepository employeeOrganizationRepo,
             IChatCompletionService chatCompletionService,
             IPromptTemplateProvider promptTemplateProvider,
             ILogger<CareerAdvisorService> logger)
@@ -51,6 +53,7 @@ namespace CareerCrafter.Services.Implementations
             _chatRepo = chatRepo;
             _jobSeekerRepo = jobSeekerRepo;
             _skillProfileRepo = skillProfileRepo;
+            _employeeOrganizationRepo = employeeOrganizationRepo;
             _chatCompletionService = chatCompletionService;
             _promptTemplateProvider = promptTemplateProvider;
             _logger = logger;
@@ -139,9 +142,14 @@ namespace CareerCrafter.Services.Implementations
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
+            // Phase 8 fix: internal-employee status now comes from the real EmployeeOrganization
+            // relationship (an Approved row means the candidate is a verified internal employee of
+            // that organization), not the removed JobSeekerProfile.IsInternalEmployee boolean.
+            var approvedOrganizationId = await _employeeOrganizationRepo.GetApprovedOrganizationIdAsync(profile.JobSeekerProfileId);
+
             var context =
                 $"\n\nCandidate context — location: {profile.Location ?? "unknown"}; " +
-                $"internal employee: {(profile.IsInternalEmployee == true ? "yes" : "no")}; " +
+                $"internal employee: {(approvedOrganizationId.HasValue ? "yes" : "no")}; " +
                 $"known skills: {(skillNames.Count > 0 ? string.Join(", ", skillNames) : "none on file yet")}. " +
                 "Use this only as background — don't repeat it verbatim unless it's relevant to the question.";
 

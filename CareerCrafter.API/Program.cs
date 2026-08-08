@@ -80,7 +80,13 @@ namespace CareerCrafter.API
                 builder.Services.AddScoped<IOrganizationService, OrganizationService>();
 
                 // Enterprise Architecture Refactor, Phase 4 — Organization Admin backend: Employer
-                // management, Department management, EmployeeOrganization request/approve/reject.
+                // management, Department catalog, and the EmployeeOrganization request/review
+                // workflow (OrganizationAdminController, InternalMobilityController). Phase 8 fix:
+                // these two registrations were missing from Phase 4's original delivery — every
+                // request to either controller would have failed at the DI-resolution step with
+                // "Unable to resolve service for type ..." despite the app building cleanly, since
+                // ASP.NET Core only resolves a controller's constructor dependencies per-request,
+                // not at startup.
                 builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
                 builder.Services.AddScoped<IDepartmentService, DepartmentService>();
                 builder.Services.AddScoped<IEmployeeOrganizationRepository, EmployeeOrganizationRepository>();

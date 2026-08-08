@@ -14,8 +14,5 @@ namespace CareerCrafter.Core.DTOs
         public string? Location { get; set; }
         public string? Summary { get; set; }
         public string? Skills { get; set; }
-
-        /// <summary>Phase 7 / T53-T54: true for existing employees, enabling the Internal Mobility view.</summary>
-        public bool? IsInternalEmployee { get; set; }
     }
 }

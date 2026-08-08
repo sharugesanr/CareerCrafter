@@ -142,4 +142,23 @@ namespace CareerCrafter.Core.DTOs
 
         public string Message { get; set; } = string.Empty;
     }
+
+    /// <summary>
+    /// Result of the one-time demo-data seed job (Enterprise Architecture Refactor, Phase 8):
+    /// creates a couple of fully Approved organizations with departments and employers, so a
+    /// fresh database has something real to demo the Organization Admin Dashboard and Platform
+    /// Admin Organizations tab against instead of just the "Legacy / Unassigned" backfill org.
+    /// </summary>
+    public class DemoOrganizationSeedResultDto
+    {
+        public int OrganizationsCreated { get; set; }
+
+        public int DepartmentsCreated { get; set; }
+
+        public int EmployersCreated { get; set; }
+
+        public int Skipped { get; set; }
+
+        public string Message { get; set; } = string.Empty;
+    }
 }

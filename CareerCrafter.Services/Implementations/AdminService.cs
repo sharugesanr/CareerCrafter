@@ -22,6 +22,10 @@ namespace CareerCrafter.Services.Implementations
         private readonly ISkillEmbeddingService _skillEmbeddingService;
         private readonly ISkillNormalizationService _skillNormalizationService;
         private readonly ILearningResourceRepository _learningResourceRepo;
+        private readonly IAuthService _authService;
+        private readonly IOrganizationService _organizationService;
+        private readonly IEmployerService _employerService;
+        private readonly IDepartmentService _departmentService;
         private readonly ILogger<AdminService> _logger;
 
         public AdminService(
@@ -34,6 +38,10 @@ namespace CareerCrafter.Services.Implementations
             ISkillEmbeddingService skillEmbeddingService,
             ISkillNormalizationService skillNormalizationService,
             ILearningResourceRepository learningResourceRepo,
+            IAuthService authService,
+            IOrganizationService organizationService,
+            IEmployerService employerService,
+            IDepartmentService departmentService,
             ILogger<AdminService> logger)
         {
             _adminRepository = adminRepository;
@@ -45,8 +53,27 @@ namespace CareerCrafter.Services.Implementations
             _skillEmbeddingService = skillEmbeddingService;
             _skillNormalizationService = skillNormalizationService;
             _learningResourceRepo = learningResourceRepo;
+            _authService = authService;
+            _organizationService = organizationService;
+            _employerService = employerService;
+            _departmentService = departmentService;
             _logger = logger;
         }
+
+        /// <summary>
+        /// One seed organization's shape: its own registration fields, the department names to
+        /// create, and the employers to create under them (each tagged to one of those department
+        /// names so <see cref="SeedDemoOrganizationsAsync"/> can resolve the right DepartmentId).
+        /// </summary>
+        private sealed record DemoOrgSeed(
+            string OrganizationName,
+            string OfficialEmail,
+            string Website,
+            string Description,
+            string AdminFullName,
+            string AdminEmail,
+            string[] DepartmentNames,
+            (string FullName, string Email, string DepartmentName, string Designation)[] Employers);
 
         public async Task<AdminPurgeResultDto> PurgeDeletedResumesAsync()
         {
@@ -317,6 +344,110 @@ namespace CareerCrafter.Services.Implementations
                 WithdrawnCount = withdrawn,
                 ShortlistRate = total > 0 ? Math.Round((decimal)shortlisted / total * 100, 2) : 0,
                 RejectionRate = total > 0 ? Math.Round((decimal)rejected / total * 100, 2) : 0
+            };
+        }
+
+        public async Task<DemoOrganizationSeedResultDto> SeedDemoOrganizationsAsync()
+        {
+            const string demoPassword = "Demo@12345";
+
+            var seeds = new[]
+            {
+                new DemoOrgSeed(
+                    OrganizationName: "Nexbridge Technologies",
+                    OfficialEmail: "hr@nexbridgetech.example.com",
+                    Website: "https://www.nexbridgetech.example.com",
+                    Description: "A mid-size software consultancy specializing in cloud-native enterprise platforms.",
+                    AdminFullName: "Asha Nair",
+                    AdminEmail: "admin@nexbridgetech.example.com",
+                    DepartmentNames: new[] { "Engineering", "Human Resources" },
+                    Employers: new[]
+                    {
+                        ("Rahul Menon", "rahul.menon@nexbridgetech.example.com", "Engineering", "Engineering Manager"),
+                        ("Priya Iyer", "priya.iyer@nexbridgetech.example.com", "Human Resources", "Talent Acquisition Lead")
+                    }),
+                new DemoOrgSeed(
+                    OrganizationName: "Meridian Financial Group",
+                    OfficialEmail: "hr@meridianfg.example.com",
+                    Website: "https://www.meridianfg.example.com",
+                    Description: "A financial services firm offering wealth management and corporate lending.",
+                    AdminFullName: "Karan Shah",
+                    AdminEmail: "admin@meridianfg.example.com",
+                    DepartmentNames: new[] { "Finance", "Operations" },
+                    Employers: new[]
+                    {
+                        ("Neha Kulkarni", "neha.kulkarni@meridianfg.example.com", "Finance", "Finance Director"),
+                        ("Vikram Rao", "vikram.rao@meridianfg.example.com", "Operations", "Operations Manager")
+                    })
+            };
+
+            var existingOrganizations = await _organizationService.GetAllAsync(null);
+            if (seeds.Any(seed => existingOrganizations.Any(o => o.Name == seed.OrganizationName)))
+            {
+                return new DemoOrganizationSeedResultDto
+                {
+                    OrganizationsCreated = 0,
+                    DepartmentsCreated = 0,
+                    EmployersCreated = 0,
+                    Skipped = seeds.Length,
+                    Message = "One or more demo organizations already exist; seeding was skipped. Safe to re-run once they've been removed."
+                };
+            }
+
+            int organizationsCreated = 0, departmentsCreated = 0, employersCreated = 0;
+
+            foreach (var seed in seeds)
+            {
+                // Goes through the real registration pipeline (proper password hashing, an atomic
+                // User+Organization+OrganizationAdminProfile insert) rather than a raw SQL insert —
+                // then immediately approved, since the point of this seed is a ready-to-demo
+                // organization, not one still sitting in the Platform Admin's Pending queue.
+                var registration = await _authService.RegisterOrganizationAsync(new RegisterOrganizationDto
+                {
+                    OrganizationName = seed.OrganizationName,
+                    OfficialEmail = seed.OfficialEmail,
+                    Website = seed.Website,
+                    Description = seed.Description,
+                    AdminFullName = seed.AdminFullName,
+                    AdminEmail = seed.AdminEmail,
+                    AdminPassword = demoPassword
+                });
+                var organizationId = registration.OrganizationId!.Value;
+                await _organizationService.ApproveAsync(organizationId);
+                organizationsCreated++;
+
+                var departmentIdsByName = new Dictionary<string, int>();
+                foreach (var departmentName in seed.DepartmentNames)
+                {
+                    var department = await _departmentService.CreateAsync(
+                        organizationId, new CreateDepartmentDto { Name = departmentName });
+                    departmentIdsByName[departmentName] = department.DepartmentId;
+                    departmentsCreated++;
+                }
+
+                foreach (var employer in seed.Employers)
+                {
+                    await _employerService.CreateEmployerAsync(organizationId, new CreateEmployerDto
+                    {
+                        FullName = employer.FullName,
+                        Email = employer.Email,
+                        Password = demoPassword,
+                        DepartmentId = departmentIdsByName[employer.DepartmentName],
+                        Designation = employer.Designation
+                    });
+                    employersCreated++;
+                }
+            }
+
+            return new DemoOrganizationSeedResultDto
+            {
+                OrganizationsCreated = organizationsCreated,
+                DepartmentsCreated = departmentsCreated,
+                EmployersCreated = employersCreated,
+                Skipped = 0,
+                Message = $"{organizationsCreated} demo organization(s), {departmentsCreated} department(s), and " +
+                          $"{employersCreated} employer(s) created and approved. Every seeded account's password is " +
+                          $"\"{demoPassword}\" — change it before using this in front of anyone."
             };
         }
     }

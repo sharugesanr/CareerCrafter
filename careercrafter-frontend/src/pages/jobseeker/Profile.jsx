@@ -43,8 +43,7 @@ export default function Profile() {
         phoneNumber: form.phoneNumber,
         location: form.location,
         summary: form.summary,
-        skills: form.skills,
-        isInternalEmployee: !!form.isInternalEmployee
+        skills: form.skills
       })
       setProfile(res.data)
       setEditing(false)
@@ -165,14 +164,6 @@ export default function Profile() {
                   onChange={e => setForm({ ...form, skills: e.target.value })}
                   placeholder="e.g. React, .NET, SQL" />
               </div>
-              <div className="mb-3 form-check">
-                <input type="checkbox" className="form-check-input" id="isInternalEmployee"
-                  checked={!!form.isInternalEmployee}
-                  onChange={e => setForm({ ...form, isInternalEmployee: e.target.checked })} />
-                <label className="form-check-label" htmlFor="isInternalEmployee">
-                  I'm an existing employee <small className="text-muted">(unlocks Internal Mobility listings)</small>
-                </label>
-              </div>
               <div className="d-flex gap-2">
                 <button type="submit" className="btn btn-primary">Save</button>
                 <button type="button" className="btn btn-secondary"
@@ -187,7 +178,6 @@ export default function Profile() {
               <p><strong>Location:</strong> {profile.location || 'Not set'}</p>
               <p><strong>Summary:</strong> {profile.summary || 'Not set'}</p>
               <p><strong>Skills:</strong> {profile.skills || 'Not set'}</p>
-              <p><strong>Internal Employee:</strong> {profile.isInternalEmployee ? 'Yes' : 'No'}</p>
             </div>
           )}
         </div>

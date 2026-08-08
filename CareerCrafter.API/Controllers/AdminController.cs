@@ -102,5 +102,15 @@ namespace CareerCrafter.API.Controllers
                 "Admin seed learning resources - Created: {ResourcesCreated}", result.ResourcesCreated);
             return Ok(result);
         }
+
+        [HttpPost("seed-demo-organizations")]
+        public async Task<IActionResult> SeedDemoOrganizations()
+        {
+            var result = await _adminService.SeedDemoOrganizationsAsync();
+            _logger.LogInformation(
+                "Admin seed demo organizations - Organizations: {OrganizationsCreated}, Departments: {DepartmentsCreated}, Employers: {EmployersCreated}",
+                result.OrganizationsCreated, result.DepartmentsCreated, result.EmployersCreated);
+            return Ok(result);
+        }
     }
 }

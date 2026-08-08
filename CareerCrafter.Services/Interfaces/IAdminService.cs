@@ -42,5 +42,14 @@ namespace CareerCrafter.Services.Interfaces
         /// Safe to re-run — skipped entirely once the catalog is non-empty.
         /// </summary>
         Task<LearningResourceSeedResultDto> SeedLearningResourcesAsync();
+
+        /// <summary>
+        /// One-time job (Enterprise Architecture Refactor, Phase 8): creates a couple of demo
+        /// organizations — already Approved, each with departments and employers — via the real
+        /// registration/approval/creation services (so passwords are properly hashed and every
+        /// row is atomic), rather than raw SQL inserts. Safe to re-run; skipped once either demo
+        /// organization already exists by name.
+        /// </summary>
+        Task<DemoOrganizationSeedResultDto> SeedDemoOrganizationsAsync();
     }
 }
