@@ -41,11 +41,13 @@ namespace CareerCrafter.Repositories.Implementations
                 .ToListAsync();
         }
 
-        public async Task<List<JobListing>> GetAllActiveInternalOnlyAsync()
+        public async Task<List<JobListing>> GetAllActiveInternalOnlyAsync(int organizationId)
         {
+            // Enterprise Architecture Refactor, Phase 6: scoped to one organization — see the
+            // interface doc comment for why the old unscoped signature was a cross-org leak.
             return await _context.JobListings
                 .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
-                .Where(j => j.IsActive == true && j.IsInternalOnly == true)
+                .Where(j => j.IsActive == true && j.IsInternalOnly == true && j.OrganizationId == organizationId)
                 .ToListAsync();
         }
 

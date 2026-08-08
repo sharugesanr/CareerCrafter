@@ -19,6 +19,7 @@ namespace CareerCrafter.Services.Implementations
         private readonly IJobSeekerRepository _jobSeekerRepo;
         private readonly ISkillProfileRepository _skillProfileRepo;
         private readonly IMatchResultRepository _matchResultRepo;
+        private readonly IEmployeeOrganizationRepository _employeeOrganizationRepo;
         private readonly IMatchingService _matchingService;
         private readonly IExplainabilityService _explainabilityService;
         private readonly ILogger<MatchResultService> _logger;
@@ -28,6 +29,7 @@ namespace CareerCrafter.Services.Implementations
             IJobSeekerRepository jobSeekerRepo,
             ISkillProfileRepository skillProfileRepo,
             IMatchResultRepository matchResultRepo,
+            IEmployeeOrganizationRepository employeeOrganizationRepo,
             IMatchingService matchingService,
             IExplainabilityService explainabilityService,
             ILogger<MatchResultService> logger)
@@ -36,6 +38,7 @@ namespace CareerCrafter.Services.Implementations
             _jobSeekerRepo = jobSeekerRepo;
             _skillProfileRepo = skillProfileRepo;
             _matchResultRepo = matchResultRepo;
+            _employeeOrganizationRepo = employeeOrganizationRepo;
             _matchingService = matchingService;
             _explainabilityService = explainabilityService;
             _logger = logger;
@@ -81,12 +84,17 @@ namespace CareerCrafter.Services.Implementations
             if (profile == null)
                 throw new NotFoundException("Job seeker profile not found.");
 
-            // Phase 7 / T53: Internal Mobility is scoped to existing employees only — a regular
-            // external candidate must never see internal-only listings through this endpoint.
-            if (profile.IsInternalEmployee != true)
+            // Enterprise Architecture Refactor, Phase 6: eligibility now reads the real
+            // EmployeeOrganization relationship (an Approved membership) instead of the
+            // deprecated JobSeekerProfile.IsInternalEmployee boolean — see that property's doc
+            // comment. This also fixes a real cross-org leak: the old check only asked "is this
+            // candidate ANY organization's internal employee" and then returned EVERY
+            // organization's internal-only listings, not just their own organization's.
+            var organizationId = await _employeeOrganizationRepo.GetApprovedOrganizationIdAsync(profile.JobSeekerProfileId);
+            if (organizationId == null)
                 throw new UnauthorizedException("Internal Mobility is only available to internal employees.");
 
-            var jobs = await _jobRepo.GetAllActiveInternalOnlyAsync();
+            var jobs = await _jobRepo.GetAllActiveInternalOnlyAsync(organizationId.Value);
             return await ScoreAndRankAsync(profile, jobs, topN);
         }
 
@@ -199,7 +207,11 @@ namespace CareerCrafter.Services.Implementations
                 PostedAt = job.PostedAt,
                 Deadline = job.Deadline,
                 IsActive = job.IsActive,
-                CompanyName = job.EmployerProfile.CompanyName,
+                // Enterprise Architecture Refactor, Phase 5 migrated JobListingService/
+                // ApplicationService off the legacy EmployerProfile.CompanyName column onto
+                // Organization.Name but missed this call site — fixed here in Phase 6 while this
+                // file was already open for the org-boundary rewire above.
+                CompanyName = job.EmployerProfile.Organization.Name,
                 Industry = job.EmployerProfile.Industry,
                 MatchScore = breakdown?.OverallScore,
                 IsInternalOnly = job.IsInternalOnly

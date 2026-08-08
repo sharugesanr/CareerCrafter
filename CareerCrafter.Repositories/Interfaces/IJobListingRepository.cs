@@ -18,8 +18,13 @@ namespace CareerCrafter.Repositories.Interfaces
         /// </summary>
         Task<List<JobListing>> GetAllActiveAsync();
 
-        /// <summary>Active listings scoped to internal employees only, for the Internal Mobility view (Phase 7 / T53-T54).</summary>
-        Task<List<JobListing>> GetAllActiveInternalOnlyAsync();
+        /// <summary>
+        /// Active, internal-only listings belonging to ONE organization, for the Internal
+        /// Mobility view (Phase 7 / T53-T54; scoped to a single organization since Enterprise
+        /// Architecture Refactor Phase 6 — an internal employee of Organization A must never see
+        /// Organization B's internal-only listings, which the prior unscoped signature allowed).
+        /// </summary>
+        Task<List<JobListing>> GetAllActiveInternalOnlyAsync(int organizationId);
 
         /// <summary>Every listing regardless of IsActive, used by the Phase 5 / T39 embedding backfill job.</summary>
         Task<List<JobListing>> GetAllAsync();

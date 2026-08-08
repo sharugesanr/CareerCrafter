@@ -25,7 +25,11 @@ namespace CareerCrafter.Services.Interfaces
 
         /// <summary>
         /// Same scoring as the general recommendation pool, but restricted to IsInternalOnly
-        /// listings and callers who are flagged as internal employees (Phase 7 / T53-T54).
+        /// listings belonging to the caller's own organization (Phase 7 / T53-T54; eligibility
+        /// and scoping rewired in Enterprise Architecture Refactor Phase 6 from the deprecated
+        /// JobSeekerProfile.IsInternalEmployee boolean onto the real, org-scoped
+        /// EmployeeOrganization Approved membership). Throws UnauthorizedException if the caller
+        /// isn't currently an approved internal employee of any organization.
         /// </summary>
         Task<List<JobListingDto>> GetInternalMobilityRecommendationsAsync(int userId, int topN = 10, CancellationToken cancellationToken = default);
 

@@ -33,6 +33,18 @@ namespace CareerCrafter.Repositories.Interfaces
         /// </summary>
         Task<bool> HasPendingRequestAsync(int jobSeekerProfileId);
 
+        /// <summary>
+        /// The OrganizationId of this candidate's current Approved membership, or null if they
+        /// aren't an approved internal employee of any organization right now (Enterprise
+        /// Architecture Refactor, Phase 6). A lean scalar query rather than the full
+        /// <see cref="GetByJobSeekerProfileIdAsync"/> history — this is the real eligibility/
+        /// scoping check the AI matching pipeline calls on every Internal Mobility request, so it
+        /// stays cheap and doesn't pull in navigation properties nothing needs. At most one
+        /// Approved row can exist per candidate (the Phase 1 filtered unique index), so there's
+        /// never more than one result to pick from.
+        /// </summary>
+        Task<int?> GetApprovedOrganizationIdAsync(int jobSeekerProfileId);
+
         Task AddAsync(EmployeeOrganization employeeOrganization);
         Task SaveChangesAsync();
     }

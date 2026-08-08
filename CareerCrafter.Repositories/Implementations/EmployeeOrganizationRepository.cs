@@ -58,6 +58,14 @@ namespace CareerCrafter.Repositories.Implementations
                 .AnyAsync(e => e.JobSeekerProfileId == jobSeekerProfileId && e.Status == "Pending");
         }
 
+        public async Task<int?> GetApprovedOrganizationIdAsync(int jobSeekerProfileId)
+        {
+            return await _context.EmployeeOrganizations
+                .Where(e => e.JobSeekerProfileId == jobSeekerProfileId && e.Status == "Approved")
+                .Select(e => (int?)e.OrganizationId)
+                .FirstOrDefaultAsync();
+        }
+
         public async Task AddAsync(EmployeeOrganization employeeOrganization)
         {
             await _context.EmployeeOrganizations.AddAsync(employeeOrganization);
