@@ -41,7 +41,11 @@ export default function Login() {
       if (res.data.role === 'JobSeeker') navigate('/jobseeker/jobs')
       else if (res.data.role === 'Employer') navigate('/employer/listings')
       else if (res.data.role === 'PlatformAdmin') navigate('/admin/dashboard')
-      else if (res.data.role === 'OrganizationAdmin') navigate('/organization/pending')
+      else if (res.data.role === 'OrganizationAdmin') {
+        // Phase 7: an Approved organization's admin goes straight to the real dashboard;
+        // Pending/Rejected/Suspended still land on the status-only landing page.
+        navigate(res.data.organizationVerificationStatus === 'Approved' ? '/organization/dashboard' : '/organization/pending')
+      }
     } catch (err) {
       setServerError(err.response?.data?.message || 'Login failed. Please try again.')
     } finally {

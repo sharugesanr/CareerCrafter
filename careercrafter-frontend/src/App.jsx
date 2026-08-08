@@ -7,6 +7,7 @@ import Register from './pages/auth/Register'
 import RegisterOrganization from './pages/auth/RegisterOrganization'
 import ForgotPassword from './pages/auth/ForgotPassword'
 import OrganizationPendingVerification from './pages/organization/OrganizationPendingVerification'
+import OrganizationDashboard from './pages/organization/OrganizationDashboard'
 import JobSearch from './pages/jobseeker/JobSearch'
 import JobDetail from './pages/jobseeker/JobDetail'
 
@@ -47,6 +48,13 @@ export default function App() {
         path="/organization/pending"
         element={<ProtectedRoute role="OrganizationAdmin"><OrganizationPendingVerification /></ProtectedRoute>}
       />
+
+      {/* Organization Admin — real dashboard, only reachable once Platform Admin has approved
+          the organization (Login.jsx only ever navigates here for an Approved org; a Pending/
+          Rejected/Suspended org's admin is redirected to /organization/pending instead). */}
+      <Route element={<ProtectedRoute role="OrganizationAdmin"><MainLayout /></ProtectedRoute>}>
+        <Route path="/organization/dashboard" element={<OrganizationDashboard />} />
+      </Route>
 
       {/* JobSeeker pages — add here later */}
       <Route element={<ProtectedRoute role="JobSeeker"><MainLayout /></ProtectedRoute>}>

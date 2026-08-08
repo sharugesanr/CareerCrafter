@@ -65,6 +65,11 @@ export default function MainLayout() {
                 <NavLink className={({ isActive }) => `nav-link ${isActive ? 'active fw-bold text-white' : ''}`} to="/admin/dashboard">Dashboard</NavLink>
               </li>
             )}
+            {role === 'OrganizationAdmin' && (
+              <li className="nav-item">
+                <NavLink className={({ isActive }) => `nav-link ${isActive ? 'active fw-bold text-white' : ''}`} to="/organization/dashboard">Dashboard</NavLink>
+              </li>
+            )}
           </ul>
 
           <ul className="navbar-nav ms-auto align-items-center">

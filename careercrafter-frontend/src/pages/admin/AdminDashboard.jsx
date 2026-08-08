@@ -1,5 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Fragment } from 'react'
 import api from '../../services/api'
+
+const ORG_STATUS_BADGE = {
+  Pending: 'bg-warning text-dark',
+  Approved: 'bg-success',
+  Rejected: 'bg-danger',
+  Suspended: 'bg-secondary'
+}
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null)
@@ -7,26 +14,42 @@ export default function AdminDashboard() {
   const [jobs, setJobs] = useState([])
   const [matchQuality, setMatchQuality] = useState(null)
   const [funnel, setFunnel] = useState(null)
+  const [organizations, setOrganizations] = useState([])
+  const [orgAnalytics, setOrgAnalytics] = useState(null)
   const [activeTab, setActiveTab] = useState('users')
   const [loading, setLoading] = useState(true)
   const [purging, setPurging] = useState(false)
   const [message, setMessage] = useState(null)
 
+  // Reject/suspend both require a reason, so both use the same inline expand-under-row pattern.
+  const [orgActionRowId, setOrgActionRowId] = useState(null)
+  const [orgAction, setOrgAction] = useState(null) // 'reject' | 'suspend'
+  const [orgActionReason, setOrgActionReason] = useState('')
+  const [orgActionError, setOrgActionError] = useState('')
+  const [savingOrgAction, setSavingOrgAction] = useState(false)
+
+  const fetchOrganizations = () => api.get('/organizations').then(res => setOrganizations(res.data))
+  const fetchOrgAnalytics = () => api.get('/organizations/analytics').then(res => setOrgAnalytics(res.data))
+
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [statsRes, usersRes, jobsRes, matchQualityRes, funnelRes] = await Promise.all([
+        const [statsRes, usersRes, jobsRes, matchQualityRes, funnelRes, orgsRes, orgAnalyticsRes] = await Promise.all([
           api.get('/admin/stats'),
           api.get('/admin/users'),
           api.get('/admin/jobs'),
           api.get('/admin/match-quality'),
-          api.get('/admin/application-funnel')
+          api.get('/admin/application-funnel'),
+          api.get('/organizations'),
+          api.get('/organizations/analytics')
         ])
         setStats(statsRes.data)
         setUsers(usersRes.data)
         setJobs(jobsRes.data)
         setMatchQuality(matchQualityRes.data)
         setFunnel(funnelRes.data)
+        setOrganizations(orgsRes.data)
+        setOrgAnalytics(orgAnalyticsRes.data)
       } catch (err) {
         console.error(err)
       } finally {
@@ -35,6 +58,58 @@ export default function AdminDashboard() {
     }
     fetchAll()
   }, [])
+
+  const openOrgAction = (org, action) => {
+    setOrgActionRowId(org.organizationId)
+    setOrgAction(action)
+    setOrgActionReason('')
+    setOrgActionError('')
+  }
+
+  const closeOrgAction = () => {
+    setOrgActionRowId(null)
+    setOrgAction(null)
+    setOrgActionReason('')
+    setOrgActionError('')
+  }
+
+  const handleApproveOrg = async (org) => {
+    try {
+      await api.patch(`/organizations/${org.organizationId}/approve`)
+      await Promise.all([fetchOrganizations(), fetchOrgAnalytics()])
+      setMessage({ type: 'success', text: `${org.name} approved.` })
+    } catch (err) {
+      setMessage({ type: 'danger', text: err.response?.data?.message || 'Failed to approve organization.' })
+    }
+  }
+
+  const handleReactivateOrg = async (org) => {
+    try {
+      await api.patch(`/organizations/${org.organizationId}/reactivate`)
+      await Promise.all([fetchOrganizations(), fetchOrgAnalytics()])
+      setMessage({ type: 'success', text: `${org.name} reactivated.` })
+    } catch (err) {
+      setMessage({ type: 'danger', text: err.response?.data?.message || 'Failed to reactivate organization.' })
+    }
+  }
+
+  const handleSubmitOrgAction = async (org) => {
+    if (!orgActionReason.trim()) {
+      setOrgActionError(`A ${orgAction === 'reject' ? 'rejection' : 'suspension'} reason is required.`)
+      return
+    }
+    setSavingOrgAction(true)
+    try {
+      await api.patch(`/organizations/${org.organizationId}/${orgAction}`, { reason: orgActionReason })
+      await Promise.all([fetchOrganizations(), fetchOrgAnalytics()])
+      setMessage({ type: 'success', text: `${org.name} ${orgAction === 'reject' ? 'rejected' : 'suspended'}.` })
+      closeOrgAction()
+    } catch (err) {
+      setOrgActionError(err.response?.data?.message || 'Failed to submit.')
+    } finally {
+      setSavingOrgAction(false)
+    }
+  }
 
   const handlePurge = async () => {
     if (!window.confirm('This will permanently delete all soft-deleted resume files. Continue?')) return
@@ -96,7 +171,7 @@ export default function AdminDashboard() {
 
       {/* Tabs */}
       <ul className="nav nav-tabs mb-4">
-        {['users', 'jobs', 'insights', 'overview'].map(tab => (
+        {['users', 'jobs', 'organizations', 'insights', 'overview'].map(tab => (
           <li key={tab} className="nav-item">
             <button
               className={`nav-link ${activeTab === tab ? 'active' : ''}`}
@@ -197,6 +272,152 @@ export default function AdminDashboard() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Organizations Tab — Phase 7: Platform Admin's org verification workflow (Phase 3 backend) */}
+      {activeTab === 'organizations' && (
+        <div>
+          {orgAnalytics && (
+            <div className="row g-3 mb-4">
+              <div className="col-md-2">
+                <div className="card text-center shadow-sm h-100">
+                  <div className="card-body">
+                    <h4 className="fw-bold mb-0">{orgAnalytics.totalOrganizations}</h4>
+                    <p className="text-muted small mb-0">Total Orgs</p>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-2">
+                <div className="card text-center shadow-sm h-100">
+                  <div className="card-body">
+                    <h4 className="fw-bold mb-0 text-warning">{orgAnalytics.pendingCount}</h4>
+                    <p className="text-muted small mb-0">Pending</p>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-2">
+                <div className="card text-center shadow-sm h-100">
+                  <div className="card-body">
+                    <h4 className="fw-bold mb-0 text-success">{orgAnalytics.approvedCount}</h4>
+                    <p className="text-muted small mb-0">Approved</p>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-2">
+                <div className="card text-center shadow-sm h-100">
+                  <div className="card-body">
+                    <h4 className="fw-bold mb-0 text-danger">{orgAnalytics.rejectedCount}</h4>
+                    <p className="text-muted small mb-0">Rejected</p>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-2">
+                <div className="card text-center shadow-sm h-100">
+                  <div className="card-body">
+                    <h4 className="fw-bold mb-0 text-secondary">{orgAnalytics.suspendedCount}</h4>
+                    <p className="text-muted small mb-0">Suspended</p>
+                  </div>
+                </div>
+              </div>
+              <div className="col-md-2">
+                <div className="card text-center shadow-sm h-100">
+                  <div className="card-body">
+                    <h4 className="fw-bold mb-0">{orgAnalytics.totalApprovedEmployers}</h4>
+                    <p className="text-muted small mb-0">Employers (Approved Orgs)</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="card shadow-sm">
+            <div className="card-body">
+              <h6 className="mb-3">All Organizations ({organizations.length})</h6>
+              <div className="table-responsive">
+                <table className="table table-hover align-middle">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Name</th>
+                      <th>Admin</th>
+                      <th>Status</th>
+                      <th>Employers</th>
+                      <th>Internal Employees</th>
+                      <th>Active Jobs</th>
+                      <th>Registered</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {organizations.map(org => (
+                      <Fragment key={org.organizationId}>
+                        <tr>
+                          <td>
+                            {org.name}
+                            <div className="text-muted small">{org.officialEmail}</div>
+                          </td>
+                          <td>
+                            {org.adminFullName}
+                            <div className="text-muted small">{org.adminEmail}</div>
+                          </td>
+                          <td><span className={`badge ${ORG_STATUS_BADGE[org.verificationStatus] || 'bg-secondary'}`}>{org.verificationStatus}</span></td>
+                          <td>{org.employerCount}</td>
+                          <td>{org.approvedEmployeeCount}</td>
+                          <td>{org.activeJobCount}</td>
+                          <td>{org.createdAt ? new Date(org.createdAt).toLocaleDateString() : '—'}</td>
+                          <td className="text-end">
+                            {orgActionRowId !== org.organizationId && (
+                              <div className="d-flex gap-2 justify-content-end">
+                                {org.verificationStatus === 'Pending' && (
+                                  <>
+                                    <button className="btn btn-outline-success btn-sm" onClick={() => handleApproveOrg(org)}>Approve</button>
+                                    <button className="btn btn-outline-danger btn-sm" onClick={() => openOrgAction(org, 'reject')}>Reject</button>
+                                  </>
+                                )}
+                                {org.verificationStatus === 'Approved' && (
+                                  <button className="btn btn-outline-secondary btn-sm" onClick={() => openOrgAction(org, 'suspend')}>Suspend</button>
+                                )}
+                                {org.verificationStatus === 'Suspended' && (
+                                  <button className="btn btn-outline-success btn-sm" onClick={() => handleReactivateOrg(org)}>Reactivate</button>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                        {orgActionRowId === org.organizationId && (
+                          <tr>
+                            <td colSpan={8} className="bg-light">
+                              <div className="p-3">
+                                {orgActionError && <div className="alert alert-danger py-2">{orgActionError}</div>}
+                                <label className="form-label small">
+                                  {orgAction === 'reject' ? 'Rejection' : 'Suspension'} Reason <span className="text-danger">*</span>
+                                </label>
+                                <textarea
+                                  className="form-control form-control-sm" rows={2}
+                                  value={orgActionReason}
+                                  onChange={(e) => setOrgActionReason(e.target.value)}
+                                />
+                                <div className="d-flex gap-2 mt-3">
+                                  <button
+                                    className="btn btn-danger btn-sm"
+                                    disabled={savingOrgAction}
+                                    onClick={() => handleSubmitOrgAction(org)}
+                                  >
+                                    {savingOrgAction ? 'Submitting...' : orgAction === 'reject' ? 'Confirm Rejection' : 'Confirm Suspension'}
+                                  </button>
+                                  <button className="btn btn-outline-secondary btn-sm" onClick={closeOrgAction} disabled={savingOrgAction}>Cancel</button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
