@@ -1,12 +1,26 @@
 import { Outlet, NavLink,Link, useNavigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import NotificationBell from '../components/NotificationBell'
 import logo from '../assets/logo.svg'
+import api from '../services/api'
 
 
 export default function MainLayout() {
   const { user, role, logout } = useAuth()
   const navigate = useNavigate()
+
+  // Phase 9: an Employer disabled by their own Organization Admin should immediately see a
+  // blocked dashboard with a "contact your organization" message here, in the shared layout,
+  // rather than finding out only when a specific action (post a job, etc.) 403s. Checked once
+  // per layout mount rather than per Employer page, since every Employer route shares this layout.
+  const [employerStatus, setEmployerStatus] = useState(null) // null = not checked yet / not an Employer
+  useEffect(() => {
+    if (role !== 'Employer') return
+    api.get('/employer/profile')
+      .then(res => setEmployerStatus(res.data.status || 'Active'))
+      .catch(() => setEmployerStatus('Active')) // fail open — don't block the dashboard on a transient fetch error
+  }, [role])
 
   const handleLogout = () => {
     logout()
@@ -86,7 +100,17 @@ export default function MainLayout() {
         </div>
       </nav>
       <div className="container mt-4">
-        <Outlet />
+        {role === 'Employer' && employerStatus === 'Disabled' ? (
+          <div className="text-center py-5">
+            <h5 className="text-danger mb-3">Account Disabled</h5>
+            <p className="text-muted">
+              Your employer account has been disabled by your organization administrator.<br />
+              Please contact your organization for more information.
+            </p>
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </div>
     </>
   )

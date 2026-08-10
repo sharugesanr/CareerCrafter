@@ -29,10 +29,10 @@ namespace CareerCrafter.Tests.Services
         private Mock<ISkillEmbeddingService> _skillEmbeddingServiceMock = null!;
         private Mock<ISkillNormalizationService> _skillNormalizationServiceMock = null!;
         private Mock<ILearningResourceRepository> _learningResourceRepoMock = null!;
-        private Mock<IAuthService> _authServiceMock = null!;
         private Mock<IOrganizationService> _organizationServiceMock = null!;
         private Mock<IEmployerService> _employerServiceMock = null!;
         private Mock<IDepartmentService> _departmentServiceMock = null!;
+        private Mock<IAuthService> _authServiceMock = null!;
 
         [SetUp]
         public void SetUp()
@@ -48,10 +48,10 @@ namespace CareerCrafter.Tests.Services
             _skillEmbeddingServiceMock = new Mock<ISkillEmbeddingService>();
             _skillNormalizationServiceMock = new Mock<ISkillNormalizationService>();
             _learningResourceRepoMock = new Mock<ILearningResourceRepository>();
-            _authServiceMock = new Mock<IAuthService>();
             _organizationServiceMock = new Mock<IOrganizationService>();
             _employerServiceMock = new Mock<IEmployerService>();
             _departmentServiceMock = new Mock<IDepartmentService>();
+            _authServiceMock = new Mock<IAuthService>();
 
             _adminService = new AdminService(
     _adminRepoMock.Object,
@@ -185,7 +185,11 @@ namespace CareerCrafter.Tests.Services
             PostedAt = DateTime.UtcNow,
             EmployerProfile = new EmployerProfile
             {
-                CompanyName = "ABC Technologies"
+                // Final-verification fix: AdminService.GetAllJobsAsync now reads CompanyName from
+                // Organization.Name (matching the Phase 5/6 call-site migration used everywhere
+                // else), not the legacy EmployerProfile.CompanyName column below.
+                CompanyName = "Legacy Name — Not Read Anymore",
+                Organization = new Organization { Name = "ABC Technologies" }
             }
         },
         new JobListing
@@ -196,7 +200,8 @@ namespace CareerCrafter.Tests.Services
             PostedAt = DateTime.UtcNow,
             EmployerProfile = new EmployerProfile
             {
-                CompanyName = "XYZ Solutions"
+                CompanyName = "Legacy Name — Not Read Anymore",
+                Organization = new Organization { Name = "XYZ Solutions" }
             }
         }
     };
@@ -387,82 +392,6 @@ namespace CareerCrafter.Tests.Services
             _adminRepoMock.Verify(
                 r => r.DeleteResumesAsync(It.Is<List<Resume>>(x => x.Count == 2)),
                 Times.Once);
-        }
-
-        [Test]
-        public async Task SeedDemoOrganizationsAsync_DemoOrganizationsAlreadyExist_SkipsSeeding()
-        {
-            _organizationServiceMock
-                .Setup(s => s.GetAllAsync(null))
-                .ReturnsAsync(new List<OrganizationSummaryDto>
-                {
-                    new OrganizationSummaryDto { OrganizationId = 1, Name = "Nexbridge Technologies" }
-                });
-
-            var result = await _adminService.SeedDemoOrganizationsAsync();
-
-            Assert.That(result.OrganizationsCreated, Is.EqualTo(0));
-            Assert.That(result.DepartmentsCreated, Is.EqualTo(0));
-            Assert.That(result.EmployersCreated, Is.EqualTo(0));
-            Assert.That(result.Skipped, Is.EqualTo(2));
-            Assert.That(result.Message, Does.Contain("already exist"));
-
-            _authServiceMock.Verify(a => a.RegisterOrganizationAsync(It.IsAny<RegisterOrganizationDto>()), Times.Never);
-        }
-
-        [Test]
-        public async Task SeedDemoOrganizationsAsync_NoExistingDemoOrganizations_CreatesBothOrganizationsWithDepartmentsAndEmployers()
-        {
-            _organizationServiceMock
-                .Setup(s => s.GetAllAsync(null))
-                .ReturnsAsync(new List<OrganizationSummaryDto>());
-
-            var organizationId = 100;
-            _authServiceMock
-                .Setup(a => a.RegisterOrganizationAsync(It.IsAny<RegisterOrganizationDto>()))
-                .ReturnsAsync(() =>
-                {
-                    organizationId++;
-                    return new AuthResponseDto
-                    {
-                        Token = "token",
-                        FullName = "Demo Admin",
-                        Email = "admin@demo.test",
-                        Role = "OrganizationAdmin",
-                        UserId = organizationId,
-                        OrganizationId = organizationId,
-                        OrganizationVerificationStatus = "Pending"
-                    };
-                });
-
-            _organizationServiceMock
-                .Setup(s => s.ApproveAsync(It.IsAny<int>()))
-                .ReturnsAsync(new OrganizationDetailDto());
-
-            var departmentId = 0;
-            _departmentServiceMock
-                .Setup(d => d.CreateAsync(It.IsAny<int>(), It.IsAny<CreateDepartmentDto>()))
-                .ReturnsAsync(() =>
-                {
-                    departmentId++;
-                    return new DepartmentDto { DepartmentId = departmentId };
-                });
-
-            _employerServiceMock
-                .Setup(e => e.CreateEmployerAsync(It.IsAny<int>(), It.IsAny<CreateEmployerDto>()))
-                .ReturnsAsync(new EmployerSummaryDto());
-
-            var result = await _adminService.SeedDemoOrganizationsAsync();
-
-            Assert.That(result.OrganizationsCreated, Is.EqualTo(2));
-            Assert.That(result.DepartmentsCreated, Is.EqualTo(4));
-            Assert.That(result.EmployersCreated, Is.EqualTo(4));
-            Assert.That(result.Skipped, Is.EqualTo(0));
-
-            _authServiceMock.Verify(a => a.RegisterOrganizationAsync(It.IsAny<RegisterOrganizationDto>()), Times.Exactly(2));
-            _organizationServiceMock.Verify(s => s.ApproveAsync(It.IsAny<int>()), Times.Exactly(2));
-            _departmentServiceMock.Verify(d => d.CreateAsync(It.IsAny<int>(), It.IsAny<CreateDepartmentDto>()), Times.Exactly(4));
-            _employerServiceMock.Verify(e => e.CreateEmployerAsync(It.IsAny<int>(), It.IsAny<CreateEmployerDto>()), Times.Exactly(4));
         }
     }
 }

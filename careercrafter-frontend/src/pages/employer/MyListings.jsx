@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../../services/api'
+import useAutoDismissMessage from '../../hooks/useAutoDismissMessage'
 
 export default function MyListings() {
   const navigate = useNavigate()
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState(null)
+  useAutoDismissMessage(message, setMessage)
 
   useEffect(() => {
     api.get('/jobs/my-listings')

@@ -23,6 +23,15 @@ namespace CareerCrafter.Core.DTOs
 
         /// <summary>Human-readable match rationale from the referenced MatchResult, if any.</summary>
         public string? MatchExplanationSummary { get; set; }
+
+        /// <summary>
+        /// False when the underlying job/Employer/Organization is no longer active/approved —
+        /// e.g. the Employer who posted this job was disabled, or their Organization was
+        /// suspended, after this application was submitted (Phase 9). The candidate's own My
+        /// Applications page uses this to show "this job is no longer available" on the
+        /// affected application instead of implying it's still live.
+        /// </summary>
+        public bool IsJobActive { get; set; } = true;
     }
 
     public class CreateApplicationDto

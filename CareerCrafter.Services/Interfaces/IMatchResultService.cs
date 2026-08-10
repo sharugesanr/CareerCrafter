@@ -35,5 +35,16 @@ namespace CareerCrafter.Services.Interfaces
 
         /// <summary>Full explanation for one job (LLM-backed, with a deterministic fallback) — backs the T46 explain-a-match endpoint.</summary>
         Task<MatchExplanationDto> ExplainMatchAsync(int userId, int jobId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Same explanation logic as <see cref="ExplainMatchAsync"/>, but for the Employer-facing
+        /// side of an existing Application (Enterprise Architecture Refactor, Phase 9) — the
+        /// caller (ApplicationService, already having verified the Employer owns this
+        /// Application) passes the already-loaded JobListing and JobSeekerProfile directly rather
+        /// than resolving them from a candidate's own userId, since the Employer viewing this
+        /// isn't the candidate. Persists to the same MatchResult row a candidate would see for
+        /// this job/profile pair, so both sides of an application always agree on one score.
+        /// </summary>
+        Task<MatchExplanationDto> ExplainMatchForApplicationAsync(JobListing job, JobSeekerProfile profile, CancellationToken cancellationToken = default);
     }
 }

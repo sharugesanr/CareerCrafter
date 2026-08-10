@@ -46,7 +46,13 @@ namespace CareerCrafter.Core.Models
         public int? DepartmentId { get; set; }
 
         /// <summary>
-        /// "Pending" | "Approved" | "Rejected". Set by the Organization Admin.
+        /// "Pending" | "Approved" | "Rejected" | "Removed". Set by the Organization Admin.
+        /// "Removed" (Enterprise Architecture Refactor, Phase 9) is a terminal state applied to a
+        /// previously-Approved membership when the Organization Admin revokes internal-employee
+        /// status — distinct from "Rejected", which only ever applies to a Pending request that
+        /// was never approved in the first place. Removing clears the filtered-unique-index slot
+        /// (see class doc above), so the candidate can be approved as an internal employee
+        /// elsewhere afterward.
         /// </summary>
         public string Status { get; set; } = "Pending";
 

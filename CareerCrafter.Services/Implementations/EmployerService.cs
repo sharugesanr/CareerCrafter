@@ -234,7 +234,8 @@ namespace CareerCrafter.Services.Implementations
             Location = profile.Location,
             Description = profile.Description,
             FullName = profile.User.FullName,
-            Email = profile.User.Email
+            Email = profile.User.Email,
+            Status = profile.Status
         };
 
         private static EmployerSummaryDto MapToSummaryDto(EmployerProfile profile) => new()

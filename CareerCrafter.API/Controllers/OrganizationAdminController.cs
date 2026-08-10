@@ -130,5 +130,19 @@ namespace CareerCrafter.API.Controllers
                 User.GetUserId(), employeeOrganizationId);
             return Ok(result);
         }
+
+        /// <summary>
+        /// Revokes a previously-Approved internal employee's membership (Enterprise Architecture
+        /// Refactor, Phase 9). See IEmployeeOrganizationService.RemoveAsync.
+        /// </summary>
+        [HttpPatch("employee-requests/{employeeOrganizationId:int}/remove")]
+        public async Task<IActionResult> RemoveEmployeeRequest(int employeeOrganizationId, [FromBody] RemoveEmployeeOrganizationRequestDto dto)
+        {
+            var result = await _employeeOrganizationService.RemoveAsync(User.GetRequiredOrganizationId(), employeeOrganizationId, dto);
+            _logger.LogInformation(
+                "Organization Admin {UserId} removed internal-employee status for request {EmployeeOrganizationId}",
+                User.GetUserId(), employeeOrganizationId);
+            return Ok(result);
+        }
     }
 }

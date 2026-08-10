@@ -61,7 +61,14 @@ namespace CareerCrafter.Services.Implementations
                 CoverNote = application.CoverNote,
                 ResumeId = application.ResumeId,
                 MatchScore = application.MatchScore,
-                MatchExplanationSummary = application.MatchResult?.ExplanationSummary
+                MatchExplanationSummary = application.MatchResult?.ExplanationSummary,
+                // Phase 9: mirrors the same Employer-Active/Organization-Approved visibility rule
+                // JobListingRepository.GetAllActiveAsync uses for search/recommendations — an
+                // application whose job would no longer show up there is flagged here so My
+                // Applications can tell the candidate it's no longer available.
+                IsJobActive = application.Job.IsActive == true
+                    && string.Equals(application.Job.EmployerProfile.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(application.Job.EmployerProfile.Organization.VerificationStatus, "Approved", StringComparison.OrdinalIgnoreCase)
             };
         }
 
@@ -336,6 +343,22 @@ namespace CareerCrafter.Services.Implementations
                 ResumeFileName = application.Resume.FileName,
                 ResumeUploadedAt = application.Resume.UploadedAt
             };
+        }
+
+        public async Task<MatchExplanationDto> GetApplicationMatchExplanationAsync(int userId, int applicationId)
+        {
+            var employer = await _employerRepo.GetByUserIdAsync(userId);
+            if (employer == null)
+                throw new NotFoundException("Employer profile not found.");
+
+            var application = await _applicationRepo.GetByIdAsync(applicationId);
+            if (application == null)
+                throw new NotFoundException("Application not found.");
+
+            if (application.Job.EmployerProfileId != employer.EmployerProfileId)
+                throw new UnauthorizedException("You are not authorized to view this application's match details.");
+
+            return await _matchResultService.ExplainMatchForApplicationAsync(application.Job, application.JobSeekerProfile);
         }
     }
 }

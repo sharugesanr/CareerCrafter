@@ -237,6 +237,7 @@ namespace CareerCrafter.Services.Implementations
                 IsUsed = false
             };
 
+            
             await _authRepository.AddPasswordResetOtpAsync(passwordResetOtp);
             await _authRepository.SaveChangesAsync();
 

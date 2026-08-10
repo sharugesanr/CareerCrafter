@@ -187,5 +187,40 @@ namespace CareerCrafter.Tests.Services
 
             Assert.That(ex!.Message, Is.EqualTo("Job seeker profile not found."));
         }
+
+        // --- ExplainMatchForApplicationAsync (Enterprise Architecture Refactor, Phase 9 / item 5) ---
+
+        [Test]
+        public async Task ExplainMatchForApplicationAsync_ComputesAndPersistsSameAsExplainMatchAsync()
+        {
+            // The Employer-facing path (already-loaded entities) must produce the same shape and
+            // go through the same persistence as the candidate-facing ExplainMatchAsync path —
+            // both funnel through the shared ExplainAndPersistAsync helper.
+            var profile = CreateProfile(profileId: 7, userId: 3);
+            var job = CreateJob(1, employerProfileId: 10, organizationId: 5, isInternalOnly: false);
+            var breakdown = new MatchScoreBreakdownDto
+            {
+                OverallScore = 72,
+                MatchedSkills = new List<string> { "C#" },
+                MissingSkills = new List<string> { "Azure" }
+            };
+
+            _skillProfileRepoMock.Setup(r => r.GetByJobSeekerProfileIdAsync(7)).ReturnsAsync(new List<SkillProfile>());
+            _matchingServiceMock.Setup(m => m.ComputeMatch(job, profile, It.IsAny<List<SkillProfile>>())).Returns(breakdown);
+            _explainabilityServiceMock
+                .Setup(e => e.GenerateExplanationAsync(job, breakdown, default))
+                .ReturnsAsync("Strong match on core backend skills.");
+            _matchResultRepoMock.Setup(r => r.GetByJobAndJobSeekerAsync(1, 7)).ReturnsAsync((MatchResult?)null);
+            _matchResultRepoMock.Setup(r => r.AddAsync(It.IsAny<MatchResult>())).Returns(Task.CompletedTask);
+            _matchResultRepoMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
+
+            var result = await _service.ExplainMatchForApplicationAsync(job, profile);
+
+            Assert.That(result.JobId, Is.EqualTo(1));
+            Assert.That(result.OverallScore, Is.EqualTo(72));
+            Assert.That(result.ExplanationSummary, Is.EqualTo("Strong match on core backend skills."));
+            _matchResultRepoMock.Verify(r => r.AddAsync(It.IsAny<MatchResult>()), Times.Once);
+            _matchResultRepoMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+        }
     }
 }

@@ -32,19 +32,22 @@ namespace CareerCrafter.API.Controllers
             _logger = logger;
         }
 
-        /// <summary>Picker step 1 — every Approved organization on the platform.</summary>
+        /// <summary>
+        /// Picker step 1 — Approved organizations that have actually hired this candidate
+        /// (Enterprise Architecture Refactor, Phase 9 — see IEmployeeOrganizationService.GetJoinableOrganizationsAsync).
+        /// </summary>
         [HttpGet("organizations")]
         public async Task<IActionResult> GetJoinableOrganizations()
         {
-            var result = await _service.GetJoinableOrganizationsAsync();
+            var result = await _service.GetJoinableOrganizationsAsync(User.GetUserId());
             return Ok(result);
         }
 
-        /// <summary>Picker step 2 — every Active Employer within the chosen organization.</summary>
+        /// <summary>Picker step 2 — Active Employers within the chosen organization who actually hired this candidate.</summary>
         [HttpGet("organizations/{organizationId:int}/employers")]
         public async Task<IActionResult> GetJoinableEmployers(int organizationId)
         {
-            var result = await _service.GetJoinableEmployersAsync(organizationId);
+            var result = await _service.GetJoinableEmployersAsync(User.GetUserId(), organizationId);
             return Ok(result);
         }
 

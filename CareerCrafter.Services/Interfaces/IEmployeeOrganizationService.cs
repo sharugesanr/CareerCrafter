@@ -7,8 +7,19 @@ namespace CareerCrafter.Services.Interfaces
     public interface IEmployeeOrganizationService
     {
         // Job Seeker-facing (Internal Mobility request flow)
-        Task<List<OrganizationPickerDto>> GetJoinableOrganizationsAsync();
-        Task<List<EmployerPickerDto>> GetJoinableEmployersAsync(int organizationId);
+        /// <summary>
+        /// Organizations this candidate may request to join (Enterprise Architecture Refactor,
+        /// Phase 9). Restricted to organizations that have actually hired this candidate for at
+        /// least one job (Status = "Hired" on one of their Applications) — being Approved as an
+        /// organization on the platform is no longer sufficient on its own. This closes the gap
+        /// described on <see cref="Models.EmployeeOrganization"/>'s own class doc comment: "a
+        /// candidate submits a request after being hired," which was documented but never
+        /// actually enforced until now.
+        /// </summary>
+        Task<List<OrganizationPickerDto>> GetJoinableOrganizationsAsync(int jobSeekerUserId);
+
+        /// <summary>Same hire-gating as <see cref="GetJoinableOrganizationsAsync"/>, scoped to Employers within one organization who hired this candidate.</summary>
+        Task<List<EmployerPickerDto>> GetJoinableEmployersAsync(int jobSeekerUserId, int organizationId);
         Task<EmployeeOrganizationSummaryDto> SubmitRequestAsync(int jobSeekerUserId, SubmitEmployeeOrganizationRequestDto dto);
         Task<List<EmployeeOrganizationSummaryDto>> GetMyRequestsAsync(int jobSeekerUserId);
 
@@ -16,6 +27,13 @@ namespace CareerCrafter.Services.Interfaces
         Task<List<EmployeeOrganizationSummaryDto>> GetByOrganizationAsync(int organizationId, string? status);
         Task<EmployeeOrganizationSummaryDto> ApproveAsync(int organizationId, int employeeOrganizationId, ReviewEmployeeOrganizationRequestDto dto);
         Task<EmployeeOrganizationSummaryDto> RejectAsync(int organizationId, int employeeOrganizationId, RejectEmployeeOrganizationRequestDto dto);
+
+        /// <summary>
+        /// Revokes a previously-Approved internal-employee membership (Enterprise Architecture
+        /// Refactor, Phase 9) — sets Status to "Removed", freeing the filtered-unique-index slot
+        /// so the candidate can be approved as an internal employee elsewhere afterward.
+        /// </summary>
+        Task<EmployeeOrganizationSummaryDto> RemoveAsync(int organizationId, int employeeOrganizationId, RemoveEmployeeOrganizationRequestDto dto);
 
         /// <summary>
         /// System-triggered counterpart to <see cref="SubmitRequestAsync"/> (Enterprise

@@ -1,32 +1,39 @@
 import { useState, useEffect } from 'react'
 import api from '../../services/api'
+import useAutoDismissMessage from '../../hooks/useAutoDismissMessage'
 
 export default function Profile() {
   const [profile, setProfile] = useState(null)
   const [educations, setEducations] = useState([])
   const [experiences, setExperiences] = useState([])
+  const [skills, setSkills] = useState([])
   const [activeTab, setActiveTab] = useState('profile')
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({})
   const [message, setMessage] = useState(null)
+  useAutoDismissMessage(message, setMessage)
   const [loading, setLoading] = useState(true)
 
   // Education form
   const [eduForm, setEduForm] = useState({ degree: '', institution: '', yearOfPassing: '' })
   const [expForm, setExpForm] = useState({ jobTitle: '', company: '', duration: '', description: '' })
+  const [skillForm, setSkillForm] = useState({ skillName: '', proficiencyLevel: '', yearsOfExperience: '' })
+  const [addingSkill, setAddingSkill] = useState(false)
 
   useEffect(() => {
     const fetchAll = async () => {
       try {
-        const [profileRes, eduRes, expRes] = await Promise.all([
+        const [profileRes, eduRes, expRes, skillRes] = await Promise.all([
           api.get('/jobseeker/profile'),
           api.get('/jobseeker/education'),
-          api.get('/jobseeker/experience')
+          api.get('/jobseeker/experience'),
+          api.get('/skill-profile')
         ])
         setProfile(profileRes.data)
         setForm(profileRes.data)
         setEducations(eduRes.data)
         setExperiences(expRes.data)
+        setSkills(skillRes.data)
       } catch (err) {
         console.error(err)
       } finally {
@@ -113,6 +120,44 @@ export default function Profile() {
     }
   }
 
+  // Skill Profiling (Enterprise Architecture Refactor, Phase 9 / item 1) — restores the Skills
+  // tab that Phase 4's SkillProfileController has always supported server-side but which no
+  // frontend page ever exposed. Manual entries added here show alongside AI-extracted entries
+  // from resume parsing (ResumeParsingService -> SkillProfileService.ReplaceAIExtractedSkillsAsync),
+  // distinguished by the Source badge below.
+  const handleAddSkill = async (e) => {
+    e.preventDefault()
+    if (!skillForm.skillName.trim()) {
+      setMessage({ type: 'danger', text: 'Skill name is required.' })
+      return
+    }
+    setAddingSkill(true)
+    try {
+      const res = await api.post('/skill-profile', {
+        skillName: skillForm.skillName.trim(),
+        proficiencyLevel: skillForm.proficiencyLevel || null,
+        yearsOfExperience: skillForm.yearsOfExperience ? Number(skillForm.yearsOfExperience) : null
+      })
+      setSkills([...skills, res.data])
+      setSkillForm({ skillName: '', proficiencyLevel: '', yearsOfExperience: '' })
+      setMessage({ type: 'success', text: 'Skill added.' })
+    } catch (err) {
+      setMessage({ type: 'danger', text: err.response?.data?.message || 'Failed to add skill.' })
+    } finally {
+      setAddingSkill(false)
+    }
+  }
+
+  const handleDeleteSkill = async (id) => {
+    if (!window.confirm('Remove this skill from your profile?')) return
+    try {
+      await api.delete(`/skill-profile/${id}`)
+      setSkills(skills.filter(s => s.skillProfileId !== id))
+    } catch (err) {
+      setMessage({ type: 'danger', text: 'Failed to remove skill.' })
+    }
+  }
+
   if (loading) return <div className="text-center py-5"><div className="spinner-border text-primary" /></div>
 
   return (
@@ -122,7 +167,7 @@ export default function Profile() {
 
       {/* Tabs */}
       <ul className="nav nav-tabs mb-4">
-        {['profile', 'education', 'experience'].map(tab => (
+        {['profile', 'education', 'experience', 'skills'].map(tab => (
           <li key={tab} className="nav-item">
             <button className={`nav-link ${activeTab === tab ? 'active' : ''}`}
               onClick={() => setActiveTab(tab)}>
@@ -271,6 +316,71 @@ export default function Profile() {
                   </div>
                   <button className="btn btn-outline-danger btn-sm"
                     onClick={() => handleDeleteExperience(exp.experienceId)}>Delete</button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Skills Tab */}
+      {activeTab === 'skills' && (
+        <div>
+          <div className="card p-3 mb-4 shadow-sm">
+            <h6 className="mb-3">Add Skill</h6>
+            <form onSubmit={handleAddSkill}>
+              <div className="row g-2">
+                <div className="col-md-4">
+                  <input type="text" className="form-control" placeholder="Skill (e.g. React)"
+                    value={skillForm.skillName} onChange={e => setSkillForm({ ...skillForm, skillName: e.target.value })} required />
+                </div>
+                <div className="col-md-3">
+                  <select className="form-select" value={skillForm.proficiencyLevel}
+                    onChange={e => setSkillForm({ ...skillForm, proficiencyLevel: e.target.value })}>
+                    <option value="">Proficiency (optional)</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                    <option value="Expert">Expert</option>
+                  </select>
+                </div>
+                <div className="col-md-3">
+                  <input type="number" min="0" step="0.5" className="form-control" placeholder="Years"
+                    value={skillForm.yearsOfExperience}
+                    onChange={e => setSkillForm({ ...skillForm, yearsOfExperience: e.target.value })} />
+                </div>
+                <div className="col-md-2">
+                  <button type="submit" className="btn btn-primary w-100" disabled={addingSkill}>
+                    {addingSkill ? 'Adding...' : 'Add'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+          {skills.length === 0 ? (
+            <p className="text-muted">
+              No skills on your profile yet. Add one above, or upload a resume on the Resumes page
+              and AI Resume Understanding will extract skills automatically.
+            </p>
+          ) : (
+            skills.map(skill => (
+              <div key={skill.skillProfileId} className="card mb-2 shadow-sm">
+                <div className="card-body d-flex justify-content-between align-items-center">
+                  <div>
+                    <p className="mb-0 fw-semibold">
+                      {skill.skillName}
+                      <span className={`badge ms-2 ${skill.source === 'AIExtracted' ? 'bg-info text-dark' : 'bg-secondary'}`}>
+                        {skill.source === 'AIExtracted' ? 'AI-detected' : 'Manual'}
+                      </span>
+                    </p>
+                    <small className="text-muted">
+                      {skill.category ? `${skill.category} · ` : ''}
+                      {skill.proficiencyLevel || 'Proficiency not set'}
+                      {skill.yearsOfExperience != null ? ` · ${skill.yearsOfExperience} yr(s)` : ''}
+                    </small>
+                  </div>
+                  <button className="btn btn-outline-danger btn-sm"
+                    onClick={() => handleDeleteSkill(skill.skillProfileId)}>Delete</button>
                 </div>
               </div>
             ))

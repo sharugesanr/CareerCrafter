@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import api from '../../services/api'
+import useAutoDismissMessage from '../../hooks/useAutoDismissMessage'
 
 const statusColors = {
   Applied: 'primary',
@@ -13,6 +14,7 @@ export default function MyApplications() {
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState(null)
+  useAutoDismissMessage(message, setMessage)
 
   useEffect(() => {
     api.get('/applications/my-applications')
@@ -55,12 +57,20 @@ export default function MyApplications() {
                 {app.matchScore != null && (
                   <span className="badge bg-success ms-2">{Math.round(app.matchScore)}% match</span>
                 )}
+                {app.isJobActive === false && (
+                  <span className="badge bg-warning text-dark ms-2">No longer available</span>
+                )}
                 <p className="text-muted small mt-2 mb-0">
                   Applied: {new Date(app.appliedAt).toLocaleDateString()}
                 </p>
                 {app.coverNote && <p className="small mt-1 mb-0">Note: {app.coverNote}</p>}
                 {app.matchExplanationSummary && (
                   <p className="small mt-1 mb-0 fst-italic">{app.matchExplanationSummary}</p>
+                )}
+                {app.isJobActive === false && (
+                  <p className="small mt-2 mb-0 text-warning">
+                    This job has been removed — the employer or organization that posted it is no longer active.
+                  </p>
                 )}
               </div>
               {app.status === 'Applied' && (

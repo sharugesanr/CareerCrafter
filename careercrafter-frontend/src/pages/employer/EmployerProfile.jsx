@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
 import api from '../../services/api'
+import useAutoDismissMessage from '../../hooks/useAutoDismissMessage'
 
 export default function EmployerProfile() {
   const [profile, setProfile] = useState(null)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({})
   const [message, setMessage] = useState(null)
+  useAutoDismissMessage(message, setMessage)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {

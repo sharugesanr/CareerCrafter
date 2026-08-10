@@ -1,5 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import api from '../../services/api'
+import useAutoDismissMessage from '../../hooks/useAutoDismissMessage'
 
 /**
  * Organization Admin's main workspace (Enterprise Architecture Refactor, Phase 7): manage the
@@ -12,7 +13,7 @@ import api from '../../services/api'
  */
 
 const EMPLOYER_STATUS_BADGE = { Active: 'bg-success', Disabled: 'bg-secondary' }
-const REQUEST_STATUS_BADGE = { Pending: 'bg-warning text-dark', Approved: 'bg-success', Rejected: 'bg-danger' }
+const REQUEST_STATUS_BADGE = { Pending: 'bg-warning text-dark', Approved: 'bg-success', Rejected: 'bg-danger', Removed: 'bg-secondary' }
 const EMAIL_REGEX = /\S+@\S+\.\S+/
 const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).+$/
 
@@ -20,6 +21,7 @@ export default function OrganizationDashboard() {
   const [activeTab, setActiveTab] = useState('employers')
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState(null)
+  useAutoDismissMessage(message, setMessage)
 
   const [employers, setEmployers] = useState([])
   const [departments, setDepartments] = useState([])
@@ -162,8 +164,8 @@ export default function OrganizationDashboard() {
   }
 
   const handleSubmitReview = async (request) => {
-    if (reviewAction === 'reject' && !reviewForm.adminNotes.trim()) {
-      setReviewFormError('A rejection reason is required.')
+    if ((reviewAction === 'reject' || reviewAction === 'remove') && !reviewForm.adminNotes.trim()) {
+      setReviewFormError(reviewAction === 'reject' ? 'A rejection reason is required.' : 'A reason for removal is required.')
       return
     }
 
@@ -176,11 +178,19 @@ export default function OrganizationDashboard() {
           adminNotes: reviewForm.adminNotes || null
         })
         setMessage({ type: 'success', text: `Approved ${request.jobSeekerFullName} as an internal employee.` })
-      } else {
+      } else if (reviewAction === 'reject') {
         await api.patch(`/organization-admin/employee-requests/${request.employeeOrganizationId}/reject`, {
           adminNotes: reviewForm.adminNotes
         })
         setMessage({ type: 'success', text: `Rejected ${request.jobSeekerFullName}'s request.` })
+      } else {
+        // Enterprise Architecture Refactor, Phase 9 (item 4): revoke a previously-Approved
+        // internal employee's membership — distinct endpoint/status from reject, since this
+        // acts on someone who was already approved, not a still-Pending request.
+        await api.patch(`/organization-admin/employee-requests/${request.employeeOrganizationId}/remove`, {
+          adminNotes: reviewForm.adminNotes
+        })
+        setMessage({ type: 'success', text: `Removed ${request.jobSeekerFullName}'s internal-employee status.` })
       }
       await fetchRequests(requestStatusFilter)
       closeReview()
@@ -399,6 +409,7 @@ export default function OrganizationDashboard() {
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
                 <option value="Rejected">Rejected</option>
+                <option value="Removed">Removed</option>
                 <option value="">All</option>
               </select>
             </div>
@@ -440,6 +451,9 @@ export default function OrganizationDashboard() {
                                 <button className="btn btn-outline-danger btn-sm" onClick={() => openReview(req, 'reject')}>Reject</button>
                               </div>
                             )}
+                            {req.status === 'Approved' && expandedRequestId !== req.employeeOrganizationId && (
+                              <button className="btn btn-outline-danger btn-sm" onClick={() => openReview(req, 'remove')}>Remove</button>
+                            )}
                           </td>
                         </tr>
                         {expandedRequestId === req.employeeOrganizationId && (
@@ -479,7 +493,9 @@ export default function OrganizationDashboard() {
                                   </div>
                                 ) : (
                                   <div>
-                                    <label className="form-label small">Rejection Reason <span className="text-danger">*</span></label>
+                                    <label className="form-label small">
+                                      {reviewAction === 'remove' ? 'Reason for Removal' : 'Rejection Reason'} <span className="text-danger">*</span>
+                                    </label>
                                     <textarea
                                       className="form-control form-control-sm" rows={2}
                                       value={reviewForm.adminNotes}
@@ -493,7 +509,13 @@ export default function OrganizationDashboard() {
                                     disabled={savingReview}
                                     onClick={() => handleSubmitReview(req)}
                                   >
-                                    {savingReview ? 'Submitting...' : reviewAction === 'approve' ? 'Confirm Approval' : 'Confirm Rejection'}
+                                    {savingReview
+                                      ? 'Submitting...'
+                                      : reviewAction === 'approve'
+                                        ? 'Confirm Approval'
+                                        : reviewAction === 'remove'
+                                          ? 'Confirm Removal'
+                                          : 'Confirm Rejection'}
                                   </button>
                                   <button className="btn btn-outline-secondary btn-sm" onClick={closeReview} disabled={savingReview}>Cancel</button>
                                 </div>

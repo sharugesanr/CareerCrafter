@@ -71,6 +71,13 @@ namespace CareerCrafter.Services.Implementations
             if (employer == null)
                 throw new NotFoundException("Employer profile not found.");
 
+            // Phase 9: a disabled Employer must not be able to post new jobs — their organization
+            // admin disabled the account precisely to stop this, and the job would just be
+            // invisible to job seekers anyway (see JobListingRepository.GetAllActiveAsync).
+            if (!string.Equals(employer.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedException(
+                    "Your employer account has been disabled by your organization administrator. Please contact your organization for more information.");
+
             if (dto.Deadline.HasValue && dto.Deadline.Value.Date <= DateTime.Now.Date)
                 throw new ValidationException("Deadline must be a future date.");
 
@@ -259,6 +266,12 @@ namespace CareerCrafter.Services.Implementations
 
             if (job.EmployerProfileId != employer.EmployerProfileId)
                 throw new UnauthorizedException("You are not authorized to reactivate this job.");
+
+            // Phase 9: same posting block as CreateJobAsync — a disabled Employer shouldn't be
+            // able to bring an old listing back either.
+            if (!string.Equals(employer.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                throw new UnauthorizedException(
+                    "Your employer account has been disabled by your organization administrator. Please contact your organization for more information.");
 
             job.IsActive = true;
 

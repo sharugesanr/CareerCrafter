@@ -1057,5 +1057,54 @@ namespace CareerCrafter.Tests.Services
             Assert.That(ex!.Message,
                 Is.EqualTo("You are not authorized to view this candidate's profile."));
         }
+
+        // --- GetApplicationMatchExplanationAsync (Enterprise Architecture Refactor, Phase 9 / item 5) ---
+
+        [Test]
+        public async Task GetApplicationMatchExplanationAsync_OwnJob_DelegatesToMatchResultService()
+        {
+            var employer = CreateEmployer();
+            var application = CreateApplication();
+            var expected = new MatchExplanationDto { JobId = application.JobId, OverallScore = 87 };
+
+            _employerRepoMock
+                .Setup(r => r.GetByUserIdAsync(1))
+                .ReturnsAsync(employer);
+
+            _applicationRepoMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(application);
+
+            _matchResultServiceMock
+                .Setup(s => s.ExplainMatchForApplicationAsync(application.Job, application.JobSeekerProfile, default))
+                .ReturnsAsync(expected);
+
+            var result = await _service.GetApplicationMatchExplanationAsync(1, 1);
+
+            Assert.That(result.OverallScore, Is.EqualTo(87));
+            _matchResultServiceMock.Verify(s => s.ExplainMatchForApplicationAsync(application.Job, application.JobSeekerProfile, default), Times.Once);
+        }
+
+        [Test]
+        public void GetApplicationMatchExplanationAsync_UnauthorizedEmployer_ThrowsUnauthorizedException()
+        {
+            var employer = CreateEmployer(employerProfileId: 1);
+            var application = CreateApplication();
+            application.Job.EmployerProfileId = 999;
+
+            _employerRepoMock
+                .Setup(r => r.GetByUserIdAsync(1))
+                .ReturnsAsync(employer);
+
+            _applicationRepoMock
+                .Setup(r => r.GetByIdAsync(1))
+                .ReturnsAsync(application);
+
+            var ex = Assert.ThrowsAsync<UnauthorizedException>(
+                async () => await _service.GetApplicationMatchExplanationAsync(1, 1));
+
+            Assert.That(ex!.Message,
+                Is.EqualTo("You are not authorized to view this application's match details."));
+        }
     }
 }

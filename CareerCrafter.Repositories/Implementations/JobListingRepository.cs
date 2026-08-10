@@ -35,9 +35,17 @@ namespace CareerCrafter.Repositories.Implementations
 
         public async Task<List<JobListing>> GetAllActiveAsync()
         {
+            // Phase 9: a listing is only publicly visible while its own Employer is Active AND
+            // its Organization is still Approved — an Organization Admin suspending the
+            // organization, or being disabled by their own Organization Admin, must immediately
+            // pull every one of that Employer's/Organization's jobs out of search and
+            // recommendations, not just block new posts going forward.
             return await _context.JobListings
                 .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
-                .Where(j => j.IsActive == true && j.IsInternalOnly != true)
+                .Where(j => j.IsActive == true
+                    && j.IsInternalOnly != true
+                    && j.EmployerProfile.Status == "Active"
+                    && j.EmployerProfile.Organization.VerificationStatus == "Approved")
                 .ToListAsync();
         }
 
@@ -45,9 +53,16 @@ namespace CareerCrafter.Repositories.Implementations
         {
             // Enterprise Architecture Refactor, Phase 6: scoped to one organization — see the
             // interface doc comment for why the old unscoped signature was a cross-org leak.
+            // Phase 9: same Employer-Active/Organization-Approved visibility rule as
+            // GetAllActiveAsync above — an internal listing from a disabled Employer or a
+            // since-suspended Organization must disappear from Internal Mobility too.
             return await _context.JobListings
                 .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
-                .Where(j => j.IsActive == true && j.IsInternalOnly == true && j.OrganizationId == organizationId)
+                .Where(j => j.IsActive == true
+                    && j.IsInternalOnly == true
+                    && j.OrganizationId == organizationId
+                    && j.EmployerProfile.Status == "Active"
+                    && j.EmployerProfile.Organization.VerificationStatus == "Approved")
                 .ToListAsync();
         }
 

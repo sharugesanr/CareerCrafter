@@ -14,11 +14,13 @@ namespace CareerCrafter.API.Controllers
     public class JobListingController : ControllerBase
     {
         private readonly IJobListingService _service;
+        private readonly IResumeMatchService _resumeMatchService;
         private readonly ILogger<JobListingController> _logger;
 
-        public JobListingController(IJobListingService service, ILogger<JobListingController> logger)
+        public JobListingController(IJobListingService service, IResumeMatchService resumeMatchService, ILogger<JobListingController> logger)
         {
             _service = service;
+            _resumeMatchService = resumeMatchService;
             _logger = logger;
         }
 
@@ -56,6 +58,19 @@ namespace CareerCrafter.API.Controllers
         public async Task<IActionResult> GetMatchExplanation(int id)
         {
             var result = await _service.GetMatchExplanationAsync(GetUserId(), id);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Per-resume match scores for this job (Enterprise Architecture Refactor, Phase 9 / item
+        /// 6) — one ResumeMatchDto per active resume the candidate has, so they can see which
+        /// resume best fits this job before picking one on the apply form.
+        /// </summary>
+        [HttpGet("{id}/resume-matches")]
+        [Authorize(Roles = "JobSeeker")]
+        public async Task<IActionResult> GetResumeMatches(int id)
+        {
+            var result = await _resumeMatchService.GetResumeMatchesForJobAsync(GetUserId(), id);
             return Ok(result);
         }
 

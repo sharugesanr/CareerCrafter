@@ -1,5 +1,6 @@
 import { useState, useEffect, Fragment } from 'react'
 import api from '../../services/api'
+import useAutoDismissMessage from '../../hooks/useAutoDismissMessage'
 
 const ORG_STATUS_BADGE = {
   Pending: 'bg-warning text-dark',
@@ -20,6 +21,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true)
   const [purging, setPurging] = useState(false)
   const [message, setMessage] = useState(null)
+  useAutoDismissMessage(message, setMessage)
 
   // Reject/suspend both require a reason, so both use the same inline expand-under-row pattern.
   const [orgActionRowId, setOrgActionRowId] = useState(null)

@@ -50,4 +50,36 @@ namespace CareerCrafter.Core.DTOs
 
         public double LocationBonus { get; set; }
     }
+
+    /// <summary>
+    /// Per-resume match score for one job (Enterprise Architecture Refactor, Phase 9) — lets a
+    /// candidate with multiple resumes see, right on the apply screen, which one best fits the
+    /// job they're about to apply for and why. Computed on demand from a transient, non-persisted
+    /// skill extraction of that one resume's text (see IResumeMatchService) — deliberately never
+    /// written to SkillProfile, since that table has no per-resume attribution (Source is
+    /// "Manual"/"AIExtracted" only, not tied to a specific ResumeId) and the candidate's real
+    /// profile-level skills shouldn't shift every time they merely open this comparison view.
+    /// </summary>
+    public class ResumeMatchDto
+    {
+        public int ResumeId { get; set; }
+
+        public string FileName { get; set; } = string.Empty;
+
+        /// <summary>0-100. Null if the resume's text could not be read (see Analyzed below).</summary>
+        public decimal? OverallScore { get; set; }
+
+        public string ExplanationSummary { get; set; } = string.Empty;
+
+        public List<string> MatchedSkills { get; set; } = new();
+
+        public List<string> MissingSkills { get; set; } = new();
+
+        /// <summary>
+        /// False when this resume's file format couldn't be extracted to text (e.g. a legacy
+        /// .doc, or a corrupted/scanned PDF with no extractable text layer) — OverallScore is
+        /// null and ExplanationSummary explains why, rather than silently reporting a 0% match.
+        /// </summary>
+        public bool Analyzed { get; set; } = true;
+    }
 }

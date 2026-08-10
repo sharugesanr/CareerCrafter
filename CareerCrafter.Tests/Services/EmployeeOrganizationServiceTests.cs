@@ -18,6 +18,7 @@ namespace CareerCrafter.Tests.Services
         private Mock<IEmployerRepository> _employerRepoMock = null!;
         private Mock<IJobSeekerRepository> _jobSeekerRepoMock = null!;
         private Mock<IDepartmentRepository> _departmentRepoMock = null!;
+        private Mock<IApplicationRepository> _applicationRepoMock = null!;
         private Mock<INotificationService> _notificationServiceMock = null!;
         private Mock<IEmailService> _emailServiceMock = null!;
         private Mock<ILogger<EmployeeOrganizationService>> _loggerMock = null!;
@@ -31,6 +32,7 @@ namespace CareerCrafter.Tests.Services
             _employerRepoMock = new Mock<IEmployerRepository>();
             _jobSeekerRepoMock = new Mock<IJobSeekerRepository>();
             _departmentRepoMock = new Mock<IDepartmentRepository>();
+            _applicationRepoMock = new Mock<IApplicationRepository>();
             _notificationServiceMock = new Mock<INotificationService>();
             _emailServiceMock = new Mock<IEmailService>();
             _loggerMock = new Mock<ILogger<EmployeeOrganizationService>>();
@@ -41,6 +43,7 @@ namespace CareerCrafter.Tests.Services
                 _employerRepoMock.Object,
                 _jobSeekerRepoMock.Object,
                 _departmentRepoMock.Object,
+                _applicationRepoMock.Object,
                 _notificationServiceMock.Object,
                 _emailServiceMock.Object,
                 _loggerMock.Object);
@@ -92,6 +95,21 @@ namespace CareerCrafter.Tests.Services
             };
         }
 
+        /// <summary>A "Hired" Application for a given candidate/employer/organization — backs the Phase 9 hire-gating checks.</summary>
+        private static Application BuildHiredApplication(int jobSeekerProfileId, int employerProfileId, int organizationId)
+        {
+            return new Application
+            {
+                JobSeekerProfileId = jobSeekerProfileId,
+                Status = "Hired",
+                Job = new JobListing
+                {
+                    EmployerProfileId = employerProfileId,
+                    EmployerProfile = BuildEmployer(employerProfileId, organizationId)
+                }
+            };
+        }
+
         private static EmployeeOrganization BuildRequest(int id, int jobSeekerProfileId, int organizationId, int employerProfileId, string status = "Pending")
         {
             return new EmployeeOrganization
@@ -108,31 +126,63 @@ namespace CareerCrafter.Tests.Services
         }
 
         [Test]
-        public async Task GetJoinableOrganizationsAsync_ReturnsApprovedOrganizationsOnly()
+        public async Task GetJoinableOrganizationsAsync_ReturnsOnlyOrganizationsThatHiredThisCandidate()
         {
-            var organizations = new List<Organization> { BuildOrganization(1), BuildOrganization(2) };
+            var jobSeeker = BuildJobSeeker(5, userId: 1);
+            var organizations = new List<Organization> { BuildOrganization(1), BuildOrganization(2), BuildOrganization(3) };
+            var hiredApplications = new List<Application>
+            {
+                BuildHiredApplication(jobSeekerProfileId: 5, employerProfileId: 1, organizationId: 1),
+                BuildHiredApplication(jobSeekerProfileId: 5, employerProfileId: 2, organizationId: 2)
+            };
+
+            _jobSeekerRepoMock.Setup(r => r.GetProfileByUserIdAsync(1)).ReturnsAsync(jobSeeker);
+            _applicationRepoMock.Setup(r => r.GetHiredApplicationsByJobSeekerAsync(5)).ReturnsAsync(hiredApplications);
             _organizationRepoMock.Setup(r => r.GetAllAsync("Approved")).ReturnsAsync(organizations);
 
-            var result = await _service.GetJoinableOrganizationsAsync();
+            var result = await _service.GetJoinableOrganizationsAsync(1);
 
+            // Organization 3 hired nobody, so it must not appear even though it's Approved.
             Assert.That(result.Count, Is.EqualTo(2));
-            _organizationRepoMock.Verify(r => r.GetAllAsync("Approved"), Times.Once);
+            Assert.That(result.Select(o => o.OrganizationId), Is.EquivalentTo(new[] { 1, 2 }));
         }
 
         [Test]
-        public async Task GetJoinableEmployersAsync_FiltersToActiveEmployersOnly()
+        public async Task GetJoinableOrganizationsAsync_CandidateNeverHired_ReturnsEmptyList()
         {
+            var jobSeeker = BuildJobSeeker(5, userId: 1);
+            _jobSeekerRepoMock.Setup(r => r.GetProfileByUserIdAsync(1)).ReturnsAsync(jobSeeker);
+            _applicationRepoMock.Setup(r => r.GetHiredApplicationsByJobSeekerAsync(5)).ReturnsAsync(new List<Application>());
+
+            var result = await _service.GetJoinableOrganizationsAsync(1);
+
+            Assert.That(result, Is.Empty);
+            _organizationRepoMock.Verify(r => r.GetAllAsync(It.IsAny<string>()), Times.Never);
+        }
+
+        [Test]
+        public async Task GetJoinableEmployersAsync_FiltersToActiveEmployersThatHiredThisCandidate()
+        {
+            var jobSeeker = BuildJobSeeker(5, userId: 1);
             var organization = BuildOrganization(1);
             var employers = new List<EmployerProfile>
             {
-                BuildEmployer(1, 1, "Active"),
-                BuildEmployer(2, 1, "Disabled")
+                BuildEmployer(1, 1, "Active"),   // hired the candidate
+                BuildEmployer(2, 1, "Active"),   // active, but never hired this candidate
+                BuildEmployer(3, 1, "Disabled")  // hired the candidate, but no longer active
+            };
+            var hiredApplications = new List<Application>
+            {
+                BuildHiredApplication(jobSeekerProfileId: 5, employerProfileId: 1, organizationId: 1),
+                BuildHiredApplication(jobSeekerProfileId: 5, employerProfileId: 3, organizationId: 1)
             };
 
+            _jobSeekerRepoMock.Setup(r => r.GetProfileByUserIdAsync(1)).ReturnsAsync(jobSeeker);
+            _applicationRepoMock.Setup(r => r.GetHiredApplicationsByJobSeekerAsync(5)).ReturnsAsync(hiredApplications);
             _organizationRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(organization);
             _employerRepoMock.Setup(r => r.GetByOrganizationIdAsync(1)).ReturnsAsync(employers);
 
-            var result = await _service.GetJoinableEmployersAsync(1);
+            var result = await _service.GetJoinableEmployersAsync(1, 1);
 
             Assert.That(result.Count, Is.EqualTo(1));
             Assert.That(result[0].EmployerProfileId, Is.EqualTo(1));
@@ -148,6 +198,8 @@ namespace CareerCrafter.Tests.Services
             _jobSeekerRepoMock.Setup(r => r.GetProfileByUserIdAsync(1)).ReturnsAsync(jobSeeker);
             _organizationRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(organization);
             _employerRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(employer);
+            _applicationRepoMock.Setup(r => r.GetHiredApplicationsByJobSeekerAsync(5))
+                .ReturnsAsync(new List<Application> { BuildHiredApplication(5, employerProfileId: 1, organizationId: 1) });
             _employeeOrgRepoMock.Setup(r => r.HasPendingRequestAsync(5)).ReturnsAsync(false);
             _employeeOrgRepoMock.Setup(r => r.AddAsync(It.IsAny<EmployeeOrganization>())).Returns(Task.CompletedTask);
             _employeeOrgRepoMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
@@ -159,6 +211,25 @@ namespace CareerCrafter.Tests.Services
             Assert.That(result.Status, Is.EqualTo("Pending"));
             _employeeOrgRepoMock.Verify(r => r.AddAsync(It.IsAny<EmployeeOrganization>()), Times.Once);
             _notificationServiceMock.Verify(n => n.CreateNotificationAsync(42, It.IsAny<string>()), Times.Once);
+        }
+
+        [Test]
+        public void SubmitRequestAsync_CandidateNeverHiredByThatEmployer_ThrowsValidationException()
+        {
+            var jobSeeker = BuildJobSeeker(5, userId: 1);
+            var organization = BuildOrganization(1);
+            var employer = BuildEmployer(1, 1, "Active");
+
+            _jobSeekerRepoMock.Setup(r => r.GetProfileByUserIdAsync(1)).ReturnsAsync(jobSeeker);
+            _organizationRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(organization);
+            _employerRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(employer);
+            // Candidate has no Hired applications at all — never actually hired by Employer 1.
+            _applicationRepoMock.Setup(r => r.GetHiredApplicationsByJobSeekerAsync(5)).ReturnsAsync(new List<Application>());
+
+            var dto = new SubmitEmployeeOrganizationRequestDto { OrganizationId = 1, EmployerProfileId = 1 };
+
+            Assert.ThrowsAsync<ValidationException>(async () => await _service.SubmitRequestAsync(1, dto));
+            _employeeOrgRepoMock.Verify(r => r.AddAsync(It.IsAny<EmployeeOrganization>()), Times.Never);
         }
 
         [Test]
@@ -188,6 +259,8 @@ namespace CareerCrafter.Tests.Services
             _jobSeekerRepoMock.Setup(r => r.GetProfileByUserIdAsync(1)).ReturnsAsync(jobSeeker);
             _organizationRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(organization);
             _employerRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(employer);
+            _applicationRepoMock.Setup(r => r.GetHiredApplicationsByJobSeekerAsync(5))
+                .ReturnsAsync(new List<Application> { BuildHiredApplication(5, employerProfileId: 1, organizationId: 1) });
             _employeeOrgRepoMock.Setup(r => r.HasPendingRequestAsync(5)).ReturnsAsync(true);
 
             var dto = new SubmitEmployeeOrganizationRequestDto { OrganizationId = 1, EmployerProfileId = 1 };
@@ -277,6 +350,44 @@ namespace CareerCrafter.Tests.Services
 
             Assert.ThrowsAsync<NotFoundException>(async () =>
                 await _service.RejectAsync(1, 1, new RejectEmployeeOrganizationRequestDto { AdminNotes = "Any reason" }));
+        }
+
+        // --- RemoveAsync (Enterprise Architecture Refactor, Phase 9 — revoke an internal employee) ---
+
+        [Test]
+        public async Task RemoveAsync_ApprovedRequest_SetsRemovedWithAdminNotes()
+        {
+            var request = BuildRequest(1, jobSeekerProfileId: 5, organizationId: 1, employerProfileId: 1, status: "Approved");
+            _employeeOrgRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(request);
+            _employeeOrgRepoMock.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
+
+            var result = await _service.RemoveAsync(1, 1, new RemoveEmployeeOrganizationRequestDto { AdminNotes = "Role eliminated." });
+
+            Assert.That(result.Status, Is.EqualTo("Removed"));
+            Assert.That(result.AdminNotes, Is.EqualTo("Role eliminated."));
+            _notificationServiceMock.Verify(n => n.CreateNotificationAsync(request.JobSeekerProfile.User.UserId, It.IsAny<string>()), Times.Once);
+        }
+
+        [Test]
+        public void RemoveAsync_RequestNotApproved_ThrowsValidationException()
+        {
+            var request = BuildRequest(1, jobSeekerProfileId: 5, organizationId: 1, employerProfileId: 1, status: "Pending");
+            _employeeOrgRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(request);
+
+            Assert.ThrowsAsync<ValidationException>(async () =>
+                await _service.RemoveAsync(1, 1, new RemoveEmployeeOrganizationRequestDto { AdminNotes = "Any reason" }));
+
+            _employeeOrgRepoMock.Verify(r => r.SaveChangesAsync(), Times.Never);
+        }
+
+        [Test]
+        public void RemoveAsync_RequestBelongsToDifferentOrganization_ThrowsNotFoundException()
+        {
+            var request = BuildRequest(1, jobSeekerProfileId: 5, organizationId: 2, employerProfileId: 1, status: "Approved");
+            _employeeOrgRepoMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(request);
+
+            Assert.ThrowsAsync<NotFoundException>(async () =>
+                await _service.RemoveAsync(1, 1, new RemoveEmployeeOrganizationRequestDto { AdminNotes = "Any reason" }));
         }
 
         // --- CreateFromHireAsync (Enterprise Architecture Refactor, Phase 5 — hiring-flow trigger) ---

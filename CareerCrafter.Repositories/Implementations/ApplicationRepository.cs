@@ -66,6 +66,15 @@ namespace CareerCrafter.Repositories.Implementations
                 .ToListAsync();
         }
 
+        public async Task<List<Application>> GetHiredApplicationsByJobSeekerAsync(int jobSeekerProfileId)
+        {
+            return await _context.Applications
+                .Include(a => a.Job)
+                    .ThenInclude(j => j.EmployerProfile)
+                .Where(a => a.JobSeekerProfileId == jobSeekerProfileId && a.Status == "Hired")
+                .ToListAsync();
+        }
+
         public async Task AddAsync(Application application)
         {
             await _context.Applications.AddAsync(application);

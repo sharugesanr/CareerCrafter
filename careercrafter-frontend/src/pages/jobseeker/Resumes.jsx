@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../../services/api'
+import useAutoDismissMessage from '../../hooks/useAutoDismissMessage'
 
 export default function Resumes() {
   const [resumes, setResumes] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
   const [message, setMessage] = useState(null)
+  useAutoDismissMessage(message, setMessage)
   const fileRef = useRef()
 
   useEffect(() => {

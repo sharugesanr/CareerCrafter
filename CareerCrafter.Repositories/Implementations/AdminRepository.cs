@@ -29,8 +29,12 @@ namespace CareerCrafter.Repositories.Implementations
 
         public async Task<List<JobListing>> GetAllJobsAsync()
         {
+            // Final-verification fix: AdminService.GetAllJobsAsync reads CompanyName from
+            // EmployerProfile.Organization.Name (matching the Phase 5/6 call-site migration
+            // everywhere else — JobListingService, ApplicationService, MatchResultService), so
+            // this needs the Organization included or that read null-references.
             return await _context.JobListings
-                .Include(j => j.EmployerProfile)
+                .Include(j => j.EmployerProfile).ThenInclude(e => e.Organization)
                 .OrderByDescending(j => j.PostedAt)
                 .ToListAsync();
         }

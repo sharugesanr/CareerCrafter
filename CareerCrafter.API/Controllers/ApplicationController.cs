@@ -89,5 +89,19 @@ namespace CareerCrafter.API.Controllers
             var result = await _service.GetCandidateProfileAsync(GetUserId(), id);
             return Ok(result);
         }
+
+        /// <summary>
+        /// AI match score breakdown for one Application — matched/missing skills plus the
+        /// human-readable rationale (Enterprise Architecture Refactor, Phase 9). Lazily fetched
+        /// per-applicant on the Employer's Applicants page, since ApplicantDto already carries
+        /// the score/summary for the whole list.
+        /// </summary>
+        [HttpGet("{id}/match-explanation")]
+        [Authorize(Roles = "Employer")]
+        public async Task<IActionResult> GetApplicationMatchExplanation(int id)
+        {
+            var result = await _service.GetApplicationMatchExplanationAsync(GetUserId(), id);
+            return Ok(result);
+        }
     }
 }

@@ -142,6 +142,24 @@ namespace CareerCrafter.Services.Implementations
             if (job == null || job.IsActive == false)
                 throw new NotFoundException("Job listing not found or is no longer active.");
 
+            return await ExplainAndPersistAsync(job, profile, cancellationToken);
+        }
+
+        public async Task<MatchExplanationDto> ExplainMatchForApplicationAsync(JobListing job, JobSeekerProfile profile, CancellationToken cancellationToken = default)
+        {
+            return await ExplainAndPersistAsync(job, profile, cancellationToken);
+        }
+
+        /// <summary>
+        /// Shared core of <see cref="ExplainMatchAsync"/> and <see cref="ExplainMatchForApplicationAsync"/>
+        /// (Enterprise Architecture Refactor, Phase 9) — computes the breakdown, generates the
+        /// LLM explanation (with a deterministic fallback), and persists to the one MatchResult
+        /// row for this job/candidate pair. The only difference between the two public callers is
+        /// how the job/profile are resolved before reaching here (by the candidate's own userId
+        /// vs. already-loaded entities from an Employer-authorized Application).
+        /// </summary>
+        private async Task<MatchExplanationDto> ExplainAndPersistAsync(JobListing job, JobSeekerProfile profile, CancellationToken cancellationToken)
+        {
             var candidateSkills = await _skillProfileRepo.GetByJobSeekerProfileIdAsync(profile.JobSeekerProfileId);
             var breakdown = _matchingService.ComputeMatch(job, profile, candidateSkills);
 
@@ -154,12 +172,12 @@ namespace CareerCrafter.Services.Implementations
             {
                 _logger.LogWarning(ex,
                     "AI match explanation failed for Job {JobId}/JobSeekerProfile {JobSeekerProfileId}; using a deterministic fallback.",
-                    jobId, profile.JobSeekerProfileId);
+                    job.JobId, profile.JobSeekerProfileId);
                 explanation = BuildFallbackExplanation(breakdown);
             }
 
-            var existing = await _matchResultRepo.GetByJobAndJobSeekerAsync(jobId, profile.JobSeekerProfileId);
-            var matchResult = existing ?? new MatchResult { JobId = jobId, JobSeekerProfileId = profile.JobSeekerProfileId };
+            var existing = await _matchResultRepo.GetByJobAndJobSeekerAsync(job.JobId, profile.JobSeekerProfileId);
+            var matchResult = existing ?? new MatchResult { JobId = job.JobId, JobSeekerProfileId = profile.JobSeekerProfileId };
 
             matchResult.OverallScore = breakdown.OverallScore;
             matchResult.ScoreBreakdownJson = JsonSerializer.Serialize(breakdown);
@@ -175,7 +193,7 @@ namespace CareerCrafter.Services.Implementations
 
             return new MatchExplanationDto
             {
-                JobId = jobId,
+                JobId = job.JobId,
                 OverallScore = breakdown.OverallScore,
                 ExplanationSummary = explanation,
                 MatchedSkills = breakdown.MatchedSkills,

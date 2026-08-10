@@ -119,6 +119,12 @@ namespace CareerCrafter.API
                 builder.Services.AddScoped<IExplainabilityService, ExplainabilityService>();
                 builder.Services.AddScoped<IMatchResultService, MatchResultService>();
 
+                // Enterprise Architecture Refactor, Phase 9 — on-demand per-resume match scoring
+                // (JobListingController's GET {id}/resume-matches) reuses IMatchingService above
+                // plus the Phase 4 resume text-extraction/parsing services already registered
+                // below; no new AI provider wiring needed.
+                builder.Services.AddScoped<IResumeMatchService, ResumeMatchService>();
+
                 // Phase 7 — Internal Mobility, Learning Recommendations, Career Advisor. Internal
                 // Mobility (T53-T54) reuses IJobListingRepository/IMatchResultService above — no
                 // new registrations needed for it. Learning Recommendations (T55-T57) resolves a

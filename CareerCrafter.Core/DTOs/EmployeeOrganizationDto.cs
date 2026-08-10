@@ -62,6 +62,18 @@ namespace CareerCrafter.Core.DTOs
         public string AdminNotes { get; set; } = null!;
     }
 
+    /// <summary>
+    /// Request body for an Organization Admin removing (revoking) a previously-Approved
+    /// internal-employee membership (Enterprise Architecture Refactor, Phase 9) — a reason is
+    /// mandatory, same as rejection, since this is an adverse action against the candidate.
+    /// </summary>
+    public class RemoveEmployeeOrganizationRequestDto
+    {
+        [Required(ErrorMessage = "A reason for removal is required.")]
+        [MaxLength(500)]
+        public string AdminNotes { get; set; } = null!;
+    }
+
     /// <summary>Row shape for both the Job Seeker's own request history and the Organization Admin's review queue.</summary>
     public class EmployeeOrganizationSummaryDto
     {

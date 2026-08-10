@@ -17,6 +17,14 @@ namespace CareerCrafter.Core.DTOs
         public string? Description { get; set; }
         public string FullName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+
+        /// <summary>
+        /// "Active" | "Disabled" (Phase 9). The frontend uses this to block the Employer's own
+        /// dashboard — post/reactivate a job, etc. — the moment their Organization Admin disables
+        /// them, with a "contact your organization" message, rather than only finding out when a
+        /// specific action 403s.
+        /// </summary>
+        public string Status { get; set; } = "Active";
     }
 
     public class UpdateEmployerProfileDto

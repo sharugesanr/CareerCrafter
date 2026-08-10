@@ -158,7 +158,13 @@ namespace CareerCrafter.Services.Implementations
             {
                 JobId = j.JobId,
                 Title = j.Title,
-                CompanyName = j.EmployerProfile!.CompanyName,
+                // Final-verification fix: read from Organization.Name, not the legacy
+                // EmployerProfile.CompanyName column — this call site was the one place Phase
+                // 5/6's CompanyName migration missed, so the Admin Dashboard's "All Jobs" list
+                // could show a different company name than the one Job Seekers see for the same
+                // job (e.g. after CompanyName was seeded once at Employer-creation time but the
+                // Employer later edited their own profile's free-text CompanyName field).
+                CompanyName = j.EmployerProfile!.Organization!.Name,
                 IsActive = j.IsActive,
                 PostedAt = j.PostedAt
             }).ToList();

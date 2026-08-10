@@ -29,6 +29,7 @@ namespace CareerCrafter.Services.Implementations
         private readonly IEmployerRepository _employerRepository;
         private readonly IJobSeekerRepository _jobSeekerRepository;
         private readonly IDepartmentRepository _departmentRepository;
+        private readonly IApplicationRepository _applicationRepository;
         private readonly INotificationService _notificationService;
         private readonly IEmailService _emailService;
         private readonly ILogger<EmployeeOrganizationService> _logger;
@@ -39,6 +40,7 @@ namespace CareerCrafter.Services.Implementations
             IEmployerRepository employerRepository,
             IJobSeekerRepository jobSeekerRepository,
             IDepartmentRepository departmentRepository,
+            IApplicationRepository applicationRepository,
             INotificationService notificationService,
             IEmailService emailService,
             ILogger<EmployeeOrganizationService> logger)
@@ -48,27 +50,67 @@ namespace CareerCrafter.Services.Implementations
             _employerRepository = employerRepository;
             _jobSeekerRepository = jobSeekerRepository;
             _departmentRepository = departmentRepository;
+            _applicationRepository = applicationRepository;
             _notificationService = notificationService;
             _emailService = emailService;
             _logger = logger;
         }
 
-        public async Task<List<OrganizationPickerDto>> GetJoinableOrganizationsAsync()
+        /// <summary>
+        /// The set of OrganizationIds and EmployerProfileIds that have actually hired this
+        /// candidate (Status = "Hired" on one of their Applications) — the real eligibility check
+        /// behind the hire-gated Internal Mobility request flow (Enterprise Architecture Refactor,
+        /// Phase 9). A candidate may have been hired more than once, by different Employers within
+        /// the same or different Organizations, so both sets are used as-is (not just the single
+        /// most recent hire).
+        /// </summary>
+        private async Task<(HashSet<int> OrganizationIds, HashSet<int> EmployerProfileIds)> GetHireEligibilityAsync(int jobSeekerProfileId)
         {
+            var hiredApplications = await _applicationRepository.GetHiredApplicationsByJobSeekerAsync(jobSeekerProfileId);
+
+            var organizationIds = hiredApplications
+                .Select(a => a.Job.EmployerProfile.OrganizationId)
+                .ToHashSet();
+
+            var employerProfileIds = hiredApplications
+                .Select(a => a.Job.EmployerProfileId)
+                .ToHashSet();
+
+            return (organizationIds, employerProfileIds);
+        }
+
+        public async Task<List<OrganizationPickerDto>> GetJoinableOrganizationsAsync(int jobSeekerUserId)
+        {
+            var jobSeekerProfile = await _jobSeekerRepository.GetProfileByUserIdAsync(jobSeekerUserId)
+                ?? throw new NotFoundException("Job Seeker profile not found.");
+
+            var (hiredOrganizationIds, _) = await GetHireEligibilityAsync(jobSeekerProfile.JobSeekerProfileId);
+            if (hiredOrganizationIds.Count == 0)
+                return new List<OrganizationPickerDto>();
+
             var organizations = await _organizationRepository.GetAllAsync("Approved");
             return organizations
+                .Where(o => hiredOrganizationIds.Contains(o.OrganizationId))
                 .Select(o => new OrganizationPickerDto { OrganizationId = o.OrganizationId, Name = o.Name })
                 .OrderBy(o => o.Name)
                 .ToList();
         }
 
-        public async Task<List<EmployerPickerDto>> GetJoinableEmployersAsync(int organizationId)
+        public async Task<List<EmployerPickerDto>> GetJoinableEmployersAsync(int jobSeekerUserId, int organizationId)
         {
+            var jobSeekerProfile = await _jobSeekerRepository.GetProfileByUserIdAsync(jobSeekerUserId)
+                ?? throw new NotFoundException("Job Seeker profile not found.");
+
             await GetApprovedOrganizationOrThrowAsync(organizationId);
+
+            var (_, hiredEmployerProfileIds) = await GetHireEligibilityAsync(jobSeekerProfile.JobSeekerProfileId);
+            if (hiredEmployerProfileIds.Count == 0)
+                return new List<EmployerPickerDto>();
 
             var employers = await _employerRepository.GetByOrganizationIdAsync(organizationId);
             return employers
-                .Where(e => string.Equals(e.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                .Where(e => string.Equals(e.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                    && hiredEmployerProfileIds.Contains(e.EmployerProfileId))
                 .Select(e => new EmployerPickerDto
                 {
                     EmployerProfileId = e.EmployerProfileId,
@@ -94,6 +136,21 @@ namespace CareerCrafter.Services.Implementations
 
             if (!string.Equals(employer.Status, "Active", StringComparison.OrdinalIgnoreCase))
                 throw new ValidationException("The selected employer is not currently active.");
+
+            // Enterprise Architecture Refactor, Phase 9: enforce, server-side, the eligibility
+            // rule this whole workflow was always documented to have (see EmployeeOrganization's
+            // class doc comment) but never actually checked — a candidate may only request to
+            // join an organization/employer that has actually hired them (Status = "Hired" on one
+            // of their Applications). Checked here in addition to the joinable-picker endpoints
+            // filtering to the same set, since a client could otherwise submit this request
+            // directly with any OrganizationId/EmployerProfileId it can guess.
+            var (_, hiredEmployerProfileIds) = await GetHireEligibilityAsync(jobSeekerProfile.JobSeekerProfileId);
+            if (!hiredEmployerProfileIds.Contains(dto.EmployerProfileId))
+            {
+                throw new ValidationException(
+                    "You can only request to join an organization after you've applied for one of its jobs and been hired. " +
+                    "Apply for an open role first — once an employer marks your application as Hired, you'll be able to submit this request.");
+            }
 
             if (await _employeeOrganizationRepository.HasPendingRequestAsync(jobSeekerProfile.JobSeekerProfileId))
             {
@@ -197,6 +254,39 @@ namespace CareerCrafter.Services.Implementations
 
             _logger.LogInformation(
                 "Organization {OrganizationId} rejected EmployeeOrganization request {EmployeeOrganizationId}.",
+                organizationId, employeeOrganizationId);
+
+            return MapToSummaryDto(request);
+        }
+
+        /// <summary>
+        /// Revokes a previously-Approved internal-employee membership (Enterprise Architecture
+        /// Refactor, Phase 9). Distinct from <see cref="RejectAsync"/>, which only ever applies to
+        /// a Pending request that hasn't been decided yet — this is an adverse action against a
+        /// candidate who was already an internal employee, so it requires its own mandatory
+        /// reason (see <see cref="RemoveEmployeeOrganizationRequestDto"/>) and its own audit trail
+        /// distinct from a rejection.
+        /// </summary>
+        public async Task<EmployeeOrganizationSummaryDto> RemoveAsync(int organizationId, int employeeOrganizationId, RemoveEmployeeOrganizationRequestDto dto)
+        {
+            var request = await GetRequestInOrganizationOrThrowAsync(organizationId, employeeOrganizationId);
+
+            if (!string.Equals(request.Status, "Approved", StringComparison.OrdinalIgnoreCase))
+                throw new ValidationException($"Only an Approved internal employee can be removed. This request is currently {request.Status}.");
+
+            request.Status = "Removed";
+            request.AdminNotes = dto.AdminNotes;
+            request.UpdatedAt = DateTime.Now;
+
+            await _employeeOrganizationRepository.SaveChangesAsync();
+
+            await NotifyCandidateAsync(
+                request,
+                "Your internal-employee status has been removed",
+                $"Your internal-employee status with '{request.Organization.Name}' has been removed.\n\nReason: {dto.AdminNotes}");
+
+            _logger.LogInformation(
+                "Organization {OrganizationId} removed internal-employee status for EmployeeOrganization request {EmployeeOrganizationId}.",
                 organizationId, employeeOrganizationId);
 
             return MapToSummaryDto(request);
